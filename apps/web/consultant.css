@@ -206,3 +206,33 @@ dialog [role="alert"] {
     font-size: 12px;
   }
 }
+.trial #profile,
+.trial .tools,
+.trial .save,
+.plain nav,
+.plain .chatTop,
+.plain #messages,
+.plain .quick,
+.plain #launcher {
+  display: none;
+}
+.plain main {
+  display: flex;
+  flex-direction: column;
+  max-width: 980px;
+  align-items: stretch;
+  gap: 14px;
+}
+.plain #chat {
+  display: block;
+  position: static;
+  height: auto;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.plain .bottom {
+  padding: 14px;
+}
+.trialError {
+  color: #942647;
+}

@@ -1,6 +1,8 @@
 "use strict";
 const api = "/api/v1/consult",
   sample = "Для разработки до 120 000 рублей, 32 ГБ, до 1,6 кг";
+const trial = new URLSearchParams(location.search).get("trial") === "1";
+let variant = "";
 const mobile = matchMedia("(max-width: 900px)"),
   dialog = $("dialog"),
   log = $("#messages"),
@@ -23,7 +25,8 @@ function add(parent, tag, text, cls = "") {
   return e;
 }
 function chat(open) {
-  const overlay = open && mobile.matches;
+  const overlay =
+    open && mobile.matches && !document.body.classList.contains("plain");
   $("#chat").classList.toggle("open", overlay);
   for (const el of [view, $("header"), $("#launcher")]) el.inert = overlay;
   if (open) input.focus();
@@ -87,6 +90,9 @@ function home() {
     '<div class="intro">' +
     laptop(0) +
     '<h1>Какой ноутбук вам подойдёт?</h1><p>Задайте вопрос в чате или начните с примера. Каждую рекомендацию можно проверить по карточке товара.</p><button class="primary" data-a="sample">Для разработки до 120 000 ₽ · 32 ГБ · до 1,6 кг</button></div>';
+  if (trial)
+    $(".intro p").textContent =
+      "Укажите задачу, цену, вес и объём памяти или начните с примера.";
   controls();
 }
 function render(data, historical = false) {
@@ -105,7 +111,13 @@ function render(data, historical = false) {
   if (historical) add($(".tags"), "span", "Из истории · проверьте цену");
   if (data.personalized) add($(".tags"), "span", "Учтено избранное");
   if (!items.length)
-    add(view, "p", "Измените условия в чате или очистите диалог.");
+    add(
+      view,
+      "p",
+      trial
+        ? "Попробуйте изменить условия поиска."
+        : "Измените условия в чате или очистите диалог.",
+    );
   items.forEach((x, i) => {
     const card = add($(".cards"), "article", "");
     card.innerHTML =
@@ -138,7 +150,11 @@ function render(data, historical = false) {
 async function request(path, body, signal) {
   const r = await fetch(api + path, {
     method: body ? "POST" : "DELETE",
-    headers: { "X-Shop-Request": "1", "Content-Type": "application/json" },
+    headers: {
+      "X-Shop-Request": "1",
+      "Content-Type": "application/json",
+      ...(trial ? { "X-Shop-Experiment": "1" } : {}),
+    },
     body: JSON.stringify(body),
     signal,
   });
@@ -223,7 +239,9 @@ function receive(block) {
   }
 }
 async function ask(text) {
-  if (loading || active || !text.trim()) return;
+  if (loading || active || !text.trim() || (trial && !variant)) return;
+  if (trial && variant === "C") document.body.classList.remove("plain");
+  if (trial) $("#trialError").textContent = "";
   chat(true);
   input.value = "";
   delete log.dataset.mode;
@@ -259,6 +277,7 @@ async function ask(text) {
   } catch (e) {
     if (active === ctrl) {
       input.value = text;
+      if (trial) $("#trialError").textContent = problem(e);
       say(problem(e));
     }
   } finally {

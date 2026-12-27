@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
+from apps.api.measurement import identify, measured, record
 from apps.api.office import DB, LIMIT_SCRIPT, Form, digest, protect
 from apps.api.ranking import Search, Sku, interpret, rank
 from packages.core.consultant import Fact, bounded, evidence, money
@@ -57,10 +58,14 @@ def throttle(request: Request) -> None:
             raise HTTPException(429, "Слишком много запросов. Повторите через пять минут.")
 
 
+def context_cookie(request: Request) -> str:
+    return "shop_trial_context" if request.headers.get("x-shop-experiment") == "1" else COOKIE
+
+
 def context(request: Request) -> tuple[str, Data]:
     throttle(request)
     with cache() as client:
-        token = request.cookies.get(COOKIE, "")
+        token = request.cookies.get(context_cookie(request), "")
         previous = client.get(key(token)) if token else None
         if previous:
             return token, json.loads(str(previous))
@@ -133,7 +138,7 @@ def retrieve(text: str, state: Data, compare: bool) -> Data:
         }
     args = merge(text, state.get("filters", {}))
     args.favorites = state.get("favorites", [])
-    return rank(args, demo)
+    return rank(args, demo, lexical_only=state.get("variant") == "A")
 
 
 def event(kind: str, **data: Any) -> str:
@@ -181,7 +186,8 @@ def cards(items: list[Data]) -> list[Data]:
 async def stream(text: str, token: str | None, state: Data) -> AsyncGenerator[str, None]:
     started = monotonic()
     yield event("status", text="Проверяю каталог и наличие…")
-    compare = bool(re.search(r"сравни|разниц[ауеы]|чем отличаются", text.lower()))
+    plain = state.get("variant") in ("A", "B")
+    compare = not plain and bool(re.search(r"сравни|разниц[ауеы]|чем отличаются", text.lower()))
     result = await run_in_threadpool(retrieve, text, state, compare)
     items = result["items"][:3]
     filters = result["filters"]
@@ -204,6 +210,9 @@ async def stream(text: str, token: str | None, state: Data) -> AsyncGenerator[st
             text="Подходящих предложений нет. Попробуйте увеличить бюджет или изменить ограничения.",
         )
         yield event("done", mode="empty")
+        return
+    if plain:
+        yield event("done", mode="search")
         return
     facts = evidence(items, filters.get("max_price_minor"))
     if re.search(
@@ -275,13 +284,14 @@ async def safe_stream(text: str, token: str | None, state: Data) -> AsyncGenerat
 )
 def consult(data: Turn, request: Request) -> StreamingResponse:
     token, state = context(request)
-    res = StreamingResponse(
-        safe_stream(data.text.strip(), token, state),
-        media_type="text/event-stream",
-        headers={"X-Accel-Buffering": "no"},
-    )
+    visit = identify(request)
+    if visit and visit.visitor:
+        if visit.group != "C":
+            state = {}
+        state["variant"] = visit.group
+    res = measured(safe_stream(data.text.strip(), token, state), visit, request)
     res.set_cookie(
-        COOKIE,
+        context_cookie(request),
         token,
         max_age=TTL,
         path=PREFIX,
@@ -295,15 +305,17 @@ def consult(data: Turn, request: Request) -> StreamingResponse:
 @router.delete("", summary="Забыть подборку и ограничения")
 def forget(request: Request, response: Response) -> Data:
     with cache() as client:
-        client.delete(key(request.cookies.get(COOKIE, "")))
-    response.delete_cookie(COOKIE, path=PREFIX)
+        client.delete(key(request.cookies.get(context_cookie(request), "")))
+    response.delete_cookie(context_cookie(request), path=PREFIX)
     return {"ok": True}
 
 
 @router.post("/check", summary="Проверить цену перед открытием карточки")
 def check(data: Check, request: Request) -> Data:
     _, state = context(request)
-    return verify(data, state)
+    result = verify(data, state)
+    record(identify(request), "click")
+    return result
 
 
 def verify(data: Check, state: Data) -> Data:

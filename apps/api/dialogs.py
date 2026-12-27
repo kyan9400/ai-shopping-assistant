@@ -2,7 +2,7 @@
 
 import json
 import secrets
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import aclosing, contextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -27,6 +27,7 @@ from apps.api.consultant import (
     throttle,
     verify,
 )
+from apps.api.measurement import identify, measured, record
 from apps.api.office import DB, Form, audit, authorized, digest, protect
 from apps.api.ranking import Measure, Sku
 from packages.core.runtime import STORE
@@ -231,7 +232,7 @@ def persist(key: str, cid: UUID, revision: int, m: Data) -> None:
         append(db, row, m)
 
 
-async def generate(key: str, cid: UUID, data: Message, state: Data) -> AsyncIterator[str]:
+async def generate(key: str, cid: UUID, data: Message, state: Data) -> AsyncGenerator[str, None]:
     m = message("bot", text=data.text.strip(), answers=[])
     try:
         async with aclosing(safe_stream(m["text"], None, state)) as source:
@@ -269,11 +270,7 @@ def turn(cid: UUID, data: Message, request: Request) -> StreamingResponse:
         if row["status"] != "bot" or len(row["messages"]) >= LIMIT:
             raise HTTPException(409, "Диалог передан оператору или заполнен.")
         state = memory(profile, row["messages"])
-    return StreamingResponse(
-        generate(key, cid, data, state),
-        media_type="text/event-stream",
-        headers={"X-Accel-Buffering": "no"},
-    )
+    return measured(generate(key, cid, data, state), identify(request), request)
 
 
 @router.post(CHATS + "/{cid}/check", summary="Проверить предложение из истории")
@@ -287,7 +284,9 @@ def check(cid: UUID, data: Check, request: Request) -> Data:
                     state["version"] == data.version
                     and {"sku": data.sku, "price_minor": data.price_minor} in state["refs"]
                 ):
-                    return verify(data, state)
+                    result = verify(data, state)
+                    record(identify(request), "click")
+                    return result
     raise HTTPException(409, "Товар не найден в этом диалоге.")
 
 

@@ -49,6 +49,15 @@ jobs:
           docker compose run --rm --no-deps migrate python -m database.seed
           python checks/compose_check.py
           python checks/ranking_check.py lexical
+      - name: Проверить воронку, оценки ответов и мониторинг
+        env:
+          SHOP_TEST_OFFICE: '1'
+        run: |
+          docker compose --profile monitoring up -d --wait grafana
+          docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          docker compose exec -T api python -m apps.api.evaluate
+          uv run --no-project --with playwright==1.62.0 python checks/analytics_check.py
+          python checks/monitoring_check.py
       - name: Проверить переписку, персонализацию и передачу оператору
         env:
           SHOP_TEST_OFFICE: '1'
@@ -70,8 +79,10 @@ jobs:
           docker compose run --rm --no-deps migrate python -m database.seed --ollama
           python checks/compose_check.py
           docker compose exec -T ollama ollama pull qwen3-embedding:0.6b
+          docker compose run --rm --no-deps migrate python -c "from packages.core.runtime import MULTI, vector; vector('проверка', MULTI, timeout=180)"
           docker compose run --rm --no-deps migrate python -m database.seed --multilingual
           python checks/ranking_check.py hybrid
+          docker compose exec -T api python -m apps.api.evaluate
           SHOP_TEST_OFFICE=1 python checks/memory_check.py
           SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/discovery_check.py
           docker compose exec -T ollama ollama pull qwen2.5:0.5b
@@ -96,7 +107,7 @@ jobs:
         run: docker compose ps -a
       - name: Освободить ресурсы агента
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile monitoring down -v
 
   publish:
     name: Опубликовать проверенные образы в GHCR

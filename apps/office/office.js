@@ -134,21 +134,7 @@ function draw() {
   if (tab === "discovery") showDiscovery(panel);
   if (tab === "imports") showImports(panel);
   if (tab === "items") showProducts(panel);
-  if (tab === "stats")
-    panel.innerHTML =
-      '<h2>События магазина</h2><p>Все зарегистрированные события за всё время</p><div class="stats">' +
-      Object.entries({
-        search: "Поиски",
-        shown: "Показы",
-        click: "Переходы",
-        cart: "В корзине",
-      })
-        .map(
-          ([k, label]) =>
-            `<div>${label}<strong>${info.stats[k] || 0}</strong></div>`,
-        )
-        .join("") +
-      "</div>";
+  if (tab === "stats") showAnalytics(panel);
   if (tab === "members")
     panel.innerHTML =
       '<div class="title"><h2>Сотрудники</h2>' +

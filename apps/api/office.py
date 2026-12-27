@@ -142,6 +142,15 @@ def login(data: Login, request: Request, response: Response) -> dict[str, bool]:
         or request.url.hostname not in ("localhost", "127.0.0.1", "testserver"),
         path="/api/v1/office",
     )
+    response.set_cookie(
+        "shop_staff",
+        "1",
+        max_age=LIFETIME,
+        httponly=True,
+        samesite="strict",
+        path="/api/v1/consult",
+        secure=request.url.scheme == "https",
+    )
     return {"ok": True}
 
 
@@ -152,6 +161,7 @@ def logout(request: Request, response: Response) -> dict[str, bool]:
             "DELETE FROM shop.sessions WHERE digest=%s", (digest(request.cookies.get(COOKIE, "")),)
         )
     response.delete_cookie(COOKIE, path="/api/v1/office")
+    response.delete_cookie("shop_staff", path="/api/v1/consult")
     return {"ok": True}
 
 

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Спутник
+    type: file
+    options:
+      path: /etc/shop

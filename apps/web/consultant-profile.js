@@ -341,6 +341,22 @@ setInterval(async () => {
 async function init() {
   controls();
   try {
+    if (trial) {
+      document.body.classList.add("trial", "plain");
+      const error = add($(".bottom"), "small", "", "trialError");
+      error.id = "trialError";
+      error.setAttribute("role", "alert");
+      input.placeholder = "Поиск ноутбука по условиям";
+      try {
+        variant = (await call("/trial", "POST", {})).cohort;
+        home();
+      } catch (e) {
+        error.textContent = problem(e);
+        view.replaceChildren();
+        input.disabled = true;
+      }
+      return;
+    }
     await refreshProfile();
     if (account.chats?.length) await restore(account.chats[0].id);
     else start();

@@ -1,0 +1,18 @@
+groups:
+  - name: shop
+    rules:
+      - alert: ShopUnavailable
+        expr: up{job="shop"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "API магазина недоступен для сбора метрик"}
+      - alert: UnsupportedClaim
+        expr: increase(shop_claims_total{result="unsupported"}[5m]) > 0
+        annotations: {summary: "Ответ содержит неподтверждённое утверждение"}
+      - alert: MeasurementsLost
+        expr: increase(shop_measurement_errors_total[5m]) > 0
+        annotations: {summary: "Ошибки записи аналитики"}
+      - alert: SlowConsultant
+        expr: histogram_quantile(0.95,sum by (le)(rate(shop_answer_seconds_bucket[5m]))) > 8
+        for: 5m
+        annotations: {summary: "Время ответа p95 превышает восемь секунд"}

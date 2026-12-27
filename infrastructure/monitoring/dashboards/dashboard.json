@@ -1,0 +1,388 @@
+{
+  "uid": "shop-health",
+  "title": "Спутник · Работа консультанта",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Доступность API",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"shop\"}",
+          "legendFormat": "Доступность API",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Ответы за 5 минут",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(shop_answers_total[5m]))",
+          "legendFormat": "Ответы за 5 минут",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Время ответа · p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(shop_answer_seconds_bucket[5m])))",
+          "legendFormat": "Время ответа · p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Нет данных",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Факты без подтверждения за 5 минут",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(shop_claims_total{result=\"unsupported\"}[5m]))",
+          "legendFormat": "Факты без подтверждения за 5 минут",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Ответы в минуту",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(shop_answers_total{mode=\"llm\"}[5m]))*60",
+          "legendFormat": "С моделью",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(shop_answers_total{mode=\"catalog\"}[5m]))*60",
+          "legendFormat": "Резерв",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(shop_answers_total{mode=\"empty\"}[5m]))*60",
+          "legendFormat": "Пустой результат",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(shop_answers_total{mode=\"unknown\"}[5m]))*60",
+          "legendFormat": "Нет данных",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "E",
+          "expr": "sum(rate(shop_answers_total{mode=\"error\"}[5m]))*60",
+          "legendFormat": "Ошибка",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Время до первой фразы · p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(shop_first_seconds_bucket[5m])))",
+          "legendFormat": "Время до первой фразы · p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Нет данных",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "События в минуту",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(shop_events_total{kind=\"search\"}[5m]))*60",
+          "legendFormat": "Поиск",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(shop_events_total{kind=\"shown\"}[5m]))*60",
+          "legendFormat": "Показ",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(shop_events_total{kind=\"click\"}[5m]))*60",
+          "legendFormat": "Переход",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(shop_events_total{kind=\"cart\"}[5m]))*60",
+          "legendFormat": "Корзина",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Ошибки записи за 5 минут",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(shop_measurement_errors_total[5m]))",
+          "legendFormat": "Ошибки записи за 5 минут",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "shop-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

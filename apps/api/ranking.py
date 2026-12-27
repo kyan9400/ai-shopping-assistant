@@ -182,7 +182,10 @@ ON (s.store_id,s.live_version)=(v.store_id,v.version_id) WHERE v.approved"""
 
 
 def rank(
-    item: Search | Recommendations, session: Callable[[], AbstractContextManager[DB]]
+    item: Search | Recommendations,
+    session: Callable[[], AbstractContextManager[DB]],
+    *,
+    lexical_only: bool = False,
 ) -> dict[str, Any]:
     with session() as db:
         live = db.execute(LIVE).fetchone()
@@ -192,7 +195,7 @@ def rank(
     model = live["encoder"]
     embedding = None
     channel = "lexical"
-    if model != "fixture":
+    if model != "fixture" and not lexical_only:
         try:
             embedding = json.dumps(query_vector(args.query, model))
             channel = "hybrid"
