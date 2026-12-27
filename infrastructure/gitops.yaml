@@ -1,0 +1,21 @@
+# Применяется оператором в уже установленном Argo CD после подстановки параметров.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shopping-stage
+  namespace: argocd
+spec:
+  project: shopping
+  source:
+    repoURL: https://git.example.invalid/team/shopping.git
+    targetRevision: main
+    path: infrastructure/k8s
+    helm:
+      valueFiles: [values-stage.yaml]
+      parameters:
+        - {name: cloud, value: "true"}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shopping-stage
+  syncPolicy:
+    syncOptions: ["PruneLast=true", "ApplyOutOfSyncOnly=true"]

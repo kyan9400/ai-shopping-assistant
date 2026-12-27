@@ -1,0 +1,23 @@
+# Для локальной проверки. В облаке обязательно переопределите образы по digest.
+cloud: false
+images:
+  api: shopping-api:local
+  migrations: shopping-migrations:local
+  recovery: shopping-recovery:local
+pullSecret: ""
+pilotData: true
+storageClass: ""
+backup:
+  enabled: false
+  repository: ""
+  cidrs: []
+deliveryCidrs: []
+monitoring: false
+ingress:
+  enabled: false
+  host: ""
+  class: nginx
+  tlsSecret: shop-tls
+autoscale: false
+# При восстановлении сначала поднимают только слой данных.
+dataOnly: false

@@ -19,6 +19,7 @@ for name in (
     "connector",
     "metrics",
     "grafana",
+    "restic",
 ):
     path = directory / name
     if not path.exists():

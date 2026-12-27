@@ -27,7 +27,7 @@ from apps.api.office import DB, authorized, protect, router
 from apps.api.ranking import Recommendations, Search, Selection, rank
 from packages.core.runtime import STORE, connect, scope, secret
 
-app = FastAPI(title="Помощник покупателя", version="0.11.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.12.0", docs_url=None, redoc_url=None)
 app.middleware("http")(cors)
 app.include_router(commerce_router)
 app.include_router(router)

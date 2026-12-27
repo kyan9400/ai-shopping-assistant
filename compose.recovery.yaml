@@ -1,0 +1,31 @@
+# Только для испытаний в отдельном проекте Docker Compose.
+services:
+  recovery-db:
+    image: pgvector/pgvector:0.8.0-pg17
+    tmpfs: ["/var/lib/postgresql/data:size=512m"]
+    environment:
+      POSTGRES_DB: shopping
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+    secrets: [admin]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "shopping"]
+      interval: 3s
+      retries: 40
+  drill:
+    image: shopping-recovery:${SHOP_TAG:-dev}
+    build: infrastructure/recovery
+    command: ["drill"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    environment:
+      RESTIC_REPOSITORY: /tmp/drill
+    secrets:
+      - admin
+      - restic
+    depends_on:
+      recovery-db: {condition: service_healthy}
+      db: {condition: service_healthy}
+secrets:
+  restic: {file: .secrets/restic}

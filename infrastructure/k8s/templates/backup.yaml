@@ -1,0 +1,48 @@
+{{- if and .Values.backup.enabled (not .Values.dataOnly) }}
+{{- if or (empty .Values.backup.cidrs) (not (hasPrefix "s3:https://" .Values.backup.repository)) }}{{ fail "Нужны адрес S3 с HTTPS и разрешённые сети" }}{{ end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: shop-backup}
+spec:
+  schedule: "17 * * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1500
+      template:
+        metadata:
+          labels: {app: backup}
+        spec:
+          restartPolicy: Never
+          {{- include "shop.pod" . | nindent 10 }}
+          volumes:
+            - name: tmp
+              emptyDir: {sizeLimit: 2Gi}
+            - name: keys
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: shopping-runtime
+                      items: [{key: admin, path: admin}]
+                  - secret:
+                      name: shopping-backup
+                      items: [{key: access, path: access}, {key: private, path: private}, {key: restic, path: restic}]
+          containers:
+            - name: backup
+              image: {{ .Values.images.recovery | quote }}
+              args: ["backup"]
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: {{ .Values.backup.repository | quote }}
+                - {name: AWS_DEFAULT_REGION, value: ru-central1}
+              {{- include "shop.container" . | nindent 14 }}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {cpu: "1", memory: 1Gi}
+{{- end }}

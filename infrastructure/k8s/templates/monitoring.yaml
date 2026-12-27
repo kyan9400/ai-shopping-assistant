@@ -1,0 +1,55 @@
+{{- if and .Values.monitoring (not .Values.dataOnly) }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shopping
+  labels: {release: monitoring}
+spec:
+  selector: {matchLabels: {app: api}}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      authorization:
+        type: Bearer
+        credentials: {name: shopping-metrics, key: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shopping
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: shopping-{{ .Release.Namespace }}
+      rules:
+        - alert: ShopUnavailable
+          expr: up{namespace="{{ .Release.Namespace }}",service="api"} == 0 or absent(up{namespace="{{ .Release.Namespace }}",service="api"})
+          for: 1m
+          labels: {severity: critical}
+          annotations: {summary: "API магазина недоступен для сбора метрик"}
+        - alert: UnsupportedClaim
+          expr: increase(shop_claims_total{namespace="{{ .Release.Namespace }}",result="unsupported"}[5m]) > 0
+          annotations: {summary: "Ответ содержит неподтверждённое утверждение"}
+        - alert: MeasurementsLost
+          expr: increase(shop_measurement_errors_total{namespace="{{ .Release.Namespace }}"}[5m]) > 0
+          annotations: {summary: "Ошибки записи аналитики"}
+        - alert: SlowConsultant
+          expr: histogram_quantile(0.95,sum by (le)(rate(shop_answer_seconds_bucket{namespace="{{ .Release.Namespace }}"}[5m]))) > 8
+          for: 5m
+          annotations: {summary: "Время ответа p95 превышает восемь секунд"}
+        - alert: ShoppingDeploymentUnavailable
+          expr: kube_deployment_status_replicas_unavailable{namespace="{{ .Release.Namespace }}",deployment=~"shop-.*"} > 0
+          for: 5m
+          labels: {severity: critical}
+          annotations: {summary: "Не все процессы магазина готовы дольше пяти минут"}
+{{- if .Values.backup.enabled }}
+        - alert: ShoppingBackupOverdue
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}",cronjob="shop-backup"} > 5400
+            or absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}",cronjob="shop-backup"})
+          for: 5m
+          labels: {severity: critical}
+          annotations: {summary: "Нет успешной резервной копии за 90 минут. Проверьте shop-backup и доступ к S3"}
+{{- end }}
+{{- end }}

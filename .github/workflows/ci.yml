@@ -13,6 +13,50 @@ env:
   PYTHONUTF8: '1'
 
 jobs:
+  platform:
+    name: План инфраструктуры, политики и запуск в Kubernetes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.6
+      - name: Проверить план без доступа к облаку
+        working-directory: infrastructure/cloud
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -lockfile=readonly
+          terraform validate
+          terraform test
+      - name: Проверить Helm, схемы Kubernetes и правила Prometheus
+        run: |
+          python -m pip install uv==0.13.9
+          helm lint infrastructure/k8s
+          uv run --no-project --with kubernetes-validate==1.33.1 --with pyyaml python checks/platform_check.py
+      - uses: helm/kind-action@v1.12.0
+        with:
+          version: v0.29.0
+          cluster_name: shop12-verify
+          node_image: kindest/node:v1.33.1
+          kubectl_version: v1.33.1
+          wait: 180s
+      - name: Проверить миграции, обработчики и обновление API
+        run: |
+          python scripts/init_dev.py
+          docker compose build api migrate
+          docker compose pull db redis kafka
+          python checks/kind_check.py
+
   verify:
     name: Проверки на чистом стенде
     runs-on: ubuntu-24.04
@@ -49,6 +93,8 @@ jobs:
           docker compose run --rm --no-deps migrate python -m database.seed
           python checks/compose_check.py
           python checks/ranking_check.py lexical
+      - name: Создать копию и проверить восстановление на отдельном PostgreSQL
+        run: docker compose -f compose.yaml -f compose.recovery.yaml run --build --rm drill
       - name: Проверить воронку, оценки ответов и мониторинг
         env:
           SHOP_TEST_OFFICE: '1'
@@ -97,7 +143,7 @@ jobs:
           docker compose stop ollama
           SHOP_OFFLINE=1 SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/consultant_check.py
           python checks/ranking_check.py fallback
-          for service in shopping-api shopping-migrations; do
+          for service in shopping-api shopping-migrations shopping-recovery; do
             docker save -o "$service.tar" "$service:$SHOP_TAG"
             docker run --rm -v "$PWD/$service.tar:/scan.tar:ro" anchore/grype:v0.124.0 docker-archive:/scan.tar --fail-on critical
           done
@@ -113,11 +159,11 @@ jobs:
         run: docker compose ps -a
       - name: Освободить ресурсы агента
         if: always()
-        run: docker compose --profile monitoring --profile commerce down -v
+        run: docker compose -f compose.yaml -f compose.recovery.yaml --profile monitoring --profile commerce down -v
 
   publish:
     name: Опубликовать проверенные образы в GHCR
-    needs: verify
+    needs: [verify, platform]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     environment: release
     runs-on: ubuntu-24.04
@@ -134,12 +180,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for service in shopping-api shopping-migrations; do
+          for service in shopping-api shopping-migrations shopping-recovery; do
             target="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$SHOP_TAG"
             docker load -i "$service.tar"
             docker tag "$service:$SHOP_TAG" "$target"
             docker push "$target"
+            digest=$(docker buildx imagetools inspect "$target" --format '{{.Manifest.Digest}}')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "  ${service#shopping-}: ${target%:*}@$digest" >> images.yaml
           done
+          sed -i '1iimages:' images.yaml
+          echo "Проверенные образы для переноса в GitOps" >> "$GITHUB_STEP_SUMMARY"
+          cat images.yaml >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitops-images
+          path: images.yaml
+          retention-days: 30
       - name: Закрыть сеанс реестра
         if: always()
         run: docker logout ghcr.io

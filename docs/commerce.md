@@ -117,15 +117,28 @@ from urllib.request import Request, urlopen
 
 sid = "00000000-0000-4000-8000-000000000001"
 key = json.loads(Path(".secrets/commerce").read_text("utf8"))[sid]["inbound"]
-event = dict(store_id=sid, event_id=str(uuid.uuid4()), kind="offer.updated",
-             sku="А01", price_minor=11490000, stock=2,
-             confirmed_at=datetime.now(timezone.utc).isoformat())
+event = dict(
+    store_id=sid,
+    event_id=str(uuid.uuid4()),
+    kind="offer.updated",
+    sku="А01",
+    price_minor=11490000,
+    stock=2,
+    confirmed_at=datetime.now(timezone.utc).isoformat(),
+)
 body = json.dumps(event).encode()
 stamp = str(int(time.time()))
 signature = hmac.digest(key.encode(), stamp.encode() + b"." + body, "sha256").hex()
 url = f"http://127.0.0.1:8094/api/v1/commerce/{sid}/webhooks/offers"
-req = Request(url, data=body, headers={"Content-Type": "application/json",
-    "X-Shop-Time": stamp, "X-Shop-Signature": "sha256=" + signature})
+req = Request(
+    url,
+    data=body,
+    headers={
+        "Content-Type": "application/json",
+        "X-Shop-Time": stamp,
+        "X-Shop-Signature": "sha256=" + signature,
+    },
+)
 with urlopen(req, timeout=10) as response:
     print(response.read().decode())
 ```

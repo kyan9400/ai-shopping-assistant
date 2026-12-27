@@ -10,5 +10,12 @@ __pycache__/
 *.tar
 *.log
 *.dump
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+*.tfvars.json
+crash.log
+*.kubeconfig
 node_modules/
 /samples/

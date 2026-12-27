@@ -1,0 +1,17 @@
+# Укажите свои адреса и добавьте секцию images из проверенного выпуска.
+cloud: true
+monitoring: true
+autoscale: true
+pilotData: true
+storageClass: yc-network-ssd
+pullSecret: shopping-registry
+deliveryCidrs: ["192.0.2.10/32"]
+backup:
+  enabled: true
+  repository: s3:https://storage.yandexcloud.net/REPLACE/shopping
+  cidrs: ["192.0.2.11/32"]
+ingress:
+  enabled: true
+  class: nginx
+  host: assistant.example.invalid
+  tlsSecret: shop-tls

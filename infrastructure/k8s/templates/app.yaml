@@ -1,0 +1,206 @@
+{{- if .Values.cloud }}
+{{- range $name, $image := .Values.images }}
+{{- if not (regexMatch "^.+@sha256:[a-f0-9]{64}$" $image) }}{{ fail "Облачный выпуск требует SHA-256 каждого образа" }}{{ end }}
+{{- end }}
+{{- if or (not .Values.backup.enabled) (not .Values.monitoring) (not .Values.autoscale) (empty .Values.deliveryCidrs) }}{{ fail "Включите копирование, мониторинг, масштабирование и укажите адреса интеграций" }}{{ end }}
+{{- end }}
+{{- if not .Values.dataOnly }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: shop-migrate-{{ .Values.images.migrations | sha256sum | trunc 10 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: {app: migrate}
+    spec:
+      restartPolicy: Never
+      {{- include "shop.pod" . | nindent 6 }}
+      {{- include "shop.keys" (list "admin" "api" "worker" "office" "loader") | nindent 6 }}
+      initContainers:
+        - name: wait-db
+          image: {{ .Values.images.migrations | quote }}
+          {{- include "shop.container" . | nindent 10 }}
+          command:
+            - python
+            - -c
+            - |
+              import time
+              import psycopg
+              from packages.core.runtime import secret
+              for _ in range(90):
+                  try:
+                      with psycopg.connect(host="db", dbname="shopping", user="postgres",
+                                            password=secret("admin"), connect_timeout=3):
+                          break
+                  except psycopg.OperationalError:
+                      time.sleep(3)
+              else:
+                  raise SystemExit("База не готова к миграциям")
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 192Mi}
+      containers:
+        - name: migrate
+          image: {{ .Values.images.migrations | quote }}
+          {{- include "shop.container" . | nindent 10 }}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+{{- $keys := dict "api" (list "api" "token" "connector" "office" "metrics" "commerce") "worker" (list "worker") "delivery" (list "worker" "commerce" "api") "importer" (list "loader") }}
+{{- range $name, $secrets := $keys }}
+{{- $api := eq $name "api" }}
+{{- $beat := dict "file" (ternary "heartbeat" $name (eq $name "worker")) "seconds" (ternary 180 60 (eq $name "importer")) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-{{ $name }}
+spec:
+  {{- if not (and $api $.Values.autoscale) }}
+  replicas: {{ ternary 2 1 $api }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  minReadySeconds: 5
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector: {matchLabels: {app: {{ $name }}}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      {{- include "shop.pod" $ | nindent 6 }}
+      {{- include "shop.keys" $secrets | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: wait-dependencies
+          image: {{ $.Values.images.api | quote }}
+          {{- include "shop.container" $ | nindent 10 }}
+          command:
+            - python
+            - -c
+            - |
+              import time
+              import psycopg
+              from packages.core.runtime import connect
+              from confluent_kafka import KafkaException
+              from confluent_kafka.admin import AdminClient
+              role = "{{ get (dict "api" "api" "worker" "worker" "delivery" "worker" "importer" "loader") $name }}"
+              broker = AdminClient({"bootstrap.servers": "kafka:9092"}) if "{{ $name }}" == "worker" else None
+              for _ in range(90):
+                  try:
+                      with connect(role) as conn:
+                          conn.execute("SELECT 'shop.deliveries'::regclass")
+                      if broker:
+                          broker.list_topics(timeout=4)
+                      break
+                  except (psycopg.Error, KafkaException):
+                      time.sleep(3)
+              else:
+                  raise SystemExit("Зависимости приложения не готовы")
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+      {{- if $api }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app: api}}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $.Values.images.api | quote }}
+          {{- include "shop.container" $ | nindent 10 }}
+          resources:
+            requests: {cpu: 150m, memory: 192Mi}
+            limits: {cpu: "1", memory: 640Mi}
+          {{- if $api }}
+          ports: [{name: http, containerPort: 8000}]
+          startupProbe:
+            httpGet: {path: /live, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            timeoutSeconds: 6
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /live, port: http}
+            timeoutSeconds: 3
+            periodSeconds: 15
+          {{- else }}
+          command: ["python","-m","apps.worker.{{ ternary "main" $name (eq $name "worker") }}"]
+          startupProbe:
+            exec:
+              command: ["python","-c","import os;assert os.path.exists('/tmp/{{ $beat.file }}')"]
+            periodSeconds: 5
+            failureThreshold: 36
+            timeoutSeconds: 5
+          readinessProbe:
+            {{- include "shop.beat" $beat | nindent 12 }}
+          livenessProbe:
+            {{- include "shop.beat" $beat | nindent 12 }}
+          {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels: {app: api}
+spec:
+  selector: {app: api}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: shop-api}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: api}}
+{{- if .Values.autoscale }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: shop-api}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: shop-api}
+  minReplicas: 2
+  maxReplicas: 8
+  behavior:
+    scaleDown: {stabilizationWindowSeconds: 300}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 65}
+{{- end }}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shopping
+spec:
+  ingressClassName: {{ .Values.ingress.class | quote }}
+  tls:
+    - hosts: [{{ required "Нужен домен" .Values.ingress.host | quote }}]
+      secretName: {{ required "Нужен сертификат" .Values.ingress.tlsSecret | quote }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+        {{- range list "/embed" "/api/v1/commerce" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service: {name: api, port: {number: 8000}}
+        {{- end }}
+{{- end }}
+{{- end }}

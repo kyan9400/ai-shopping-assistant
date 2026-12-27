@@ -1,0 +1,79 @@
+# Выделенное пространство имён. Правила добавляются к запрету по умолчанию.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  annotations: {argocd.argoproj.io/sync-wave: "-4"}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+{{- $sources := dict "db" (list "api" "worker" "importer" "delivery" "migrate" "backup") "redis" (list "api") "kafka" (list "worker" "kafka") "ollama" (list "api" "importer") }}
+{{- range $name,$ports := dict "db" (list 5432) "redis" (list 6379) "kafka" (list 9092 9093) "ollama" (list 11434) }}
+{{- $selector := dict "matchExpressions" (list (dict "key" "app" "operator" "In" "values" (get $sources $name))) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-{{ $name }}
+  annotations: {argocd.argoproj.io/sync-wave: "-4"}
+spec:
+  podSelector: {{ $selector | toJson }}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: {{ $name }}}}}]
+      ports:
+      {{- range $ports }}
+        - {protocol: TCP, port: {{ . }}}
+      {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: receive-{{ $name }}
+  annotations: {argocd.argoproj.io/sync-wave: "-4"}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {{ $selector | toJson }}
+      ports:
+      {{- range $ports }}
+        - {protocol: TCP, port: {{ . }}}
+      {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: shop-api}
+spec:
+  podSelector: {matchLabels: {app: api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+      ports: [{protocol: TCP, port: 8000}]
+{{- range $name,$blocks := dict "delivery" .Values.deliveryCidrs "backup" .Values.backup.cidrs }}
+{{- if $blocks }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: https-{{ $name }}}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Egress]
+  egress:
+    - ports: [{protocol: TCP, port: 443}]
+      to:
+      {{- range $blocks }}
+        {{- if or (eq . "0.0.0.0/0") (eq . "::/0") }}{{ fail "Укажите узкие сети назначения" }}{{ end }}
+        - ipBlock: {cidr: {{ . | quote }}}
+      {{- end }}
+{{- end }}
+{{- end }}
