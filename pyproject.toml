@@ -1,6 +1,6 @@
 [project]
 name = "ai-shopping-assistant"
-version = "0.10.0"
+version = "0.11.0"
 description = "Подбор товаров по каталогу магазина"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
   "defusedxml>=0.7,<1",
   "openpyxl>=3.1,<4",
   "httpx>=0.28,<1",
+  "graphql-core==3.2.14",
   "prometheus-client>=0.21,<1",
 ]
 
@@ -25,7 +26,6 @@ dev = [
   "httpx2>=2,<3",
   "ruff>=0.11,<1",
   "mypy>=1.15,<2",
-  "graphql-core==3.2.14",
   "openapi-spec-validator==0.9.0",
   "jsonschema[format]==4.26.0",
   "types-openpyxl>=3.1.5.20261227",

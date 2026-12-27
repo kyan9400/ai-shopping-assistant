@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Орбита · Ноутбуки</title>
+    <link rel="stylesheet" href="/site/demo.css" />
+    <script defer src="__API__/consultant/ui.js"></script>
+    <script defer src="__API__/embed/sdk.js"></script>
+    <script
+      defer
+      src="__API__/embed/widget.js"
+      data-store="__STORE__"
+      data-session="/session"
+    ></script>
+    <script defer src="/site/demo.js" data-store="__STORE__"></script>
+  </head>
+  <body>
+    <header>
+      <strong>◉ Орбита</strong><button id="orders">Корзина · 0</button>
+    </header>
+    <main>
+      <aside>
+        <small>УЧЕБНЫЙ МАГАЗИН</small>
+        <h1>Ноутбуки</h1>
+        <p>
+          Сравните модели по весу, памяти и цене или расскажите помощнику о
+          своих задачах.
+        </p>
+      </aside>
+      <div id="catalog" role="status">Загружаем предложения…</div>
+    </main>
+    <dialog>
+      <form method="dialog"><button>Закрыть</button></form>
+      <h2>Корзина</h2>
+      <div id="lines"></div>
+      <h2>Обращения</h2>
+      <div id="tickets"></div>
+    </dialog>
+  </body>
+</html>

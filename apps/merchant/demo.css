@@ -1,0 +1,110 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f6f7fb;
+  font:
+    16px/1.5 Arial,
+    sans-serif;
+  color: #1b193a;
+}
+header,
+main {
+  width: min(1120px, 91%);
+  margin: auto;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  border-bottom: 1px solid #dedee8;
+}
+header strong {
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+button {
+  cursor: pointer;
+  font: inherit;
+  color: #4132ae;
+  background: #eeedff;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: bold;
+  font-size: 14px;
+}
+button:hover {
+  background: #dcdaf9;
+}
+button:focus-visible {
+  outline: 3px solid teal;
+}
+aside {
+  padding: 42px 0 26px;
+}
+small {
+  color: #5647be;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+}
+h1 {
+  font-size: clamp(38px, 6vw, 64px);
+  letter-spacing: -2px;
+  line-height: 1.1;
+  margin: 10px 0;
+}
+p {
+  color: #575672;
+  max-width: 535px;
+}
+#catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+  padding-bottom: 110px;
+}
+article,
+dialog {
+  border: 1px solid #e3e3f0;
+  background: white;
+  border-radius: 22px;
+  padding: 24px;
+}
+article svg {
+  display: block;
+  width: 90%;
+  margin: auto;
+}
+article p,
+h2 {
+  margin: 6px 0;
+}
+article strong {
+  font-size: 21px;
+  display: block;
+  margin: 14px 0;
+}
+dialog {
+  min-width: min(330px, 90%);
+}
+dialog::backdrop {
+  background: #1b193a77;
+}
+form {
+  text-align: right;
+}
+@media (max-width: 520px) {
+  header strong {
+    font-size: 19px;
+  }
+  header button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  aside {
+    padding: 24px 0 12px;
+  }
+}

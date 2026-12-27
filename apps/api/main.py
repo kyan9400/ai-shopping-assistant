@@ -17,6 +17,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from apps.api.analytics import router as analytics_router
 from apps.api.catalog import router as catalog_router
+from apps.api.commerce import cors
+from apps.api.commerce import router as commerce_router
 from apps.api.consultant import router as consultant_router
 from apps.api.dialogs import router as dialogs_router
 from apps.api.measurement import FUNNEL
@@ -25,7 +27,9 @@ from apps.api.office import DB, authorized, protect, router
 from apps.api.ranking import Recommendations, Search, Selection, rank
 from packages.core.runtime import STORE, connect, scope, secret
 
-app = FastAPI(title="Помощник покупателя", version="0.10.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.11.0", docs_url=None, redoc_url=None)
+app.middleware("http")(cors)
+app.include_router(commerce_router)
 app.include_router(router)
 app.include_router(catalog_router)
 app.include_router(consultant_router)
@@ -33,6 +37,7 @@ app.include_router(dialogs_router)
 app.include_router(metrics_router)
 app.include_router(analytics_router)
 office_dir = Path(__file__).resolve().parents[1] / "office"
+app.mount("/embed", StaticFiles(directory=office_dir.parent / "embed"), name="embed")
 app.mount("/office", StaticFiles(directory=office_dir, html=True), name="office")
 
 

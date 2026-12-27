@@ -58,6 +58,12 @@ jobs:
           docker compose exec -T api python -m apps.api.evaluate
           uv run --no-project --with playwright==1.62.0 python checks/analytics_check.py
           python checks/monitoring_check.py
+      - name: Проверить виджет, корзину, CRM и уведомления двух магазинов
+        env:
+          SHOP_TEST_OFFICE: '1'
+        run: |
+          docker compose --profile commerce up -d --wait --build merchant delivery
+          uv run --no-project --with playwright==1.62.0 python checks/commerce_check.py
       - name: Проверить переписку, персонализацию и передачу оператору
         env:
           SHOP_TEST_OFFICE: '1'
@@ -107,7 +113,7 @@ jobs:
         run: docker compose ps -a
       - name: Освободить ресурсы агента
         if: always()
-        run: docker compose --profile monitoring down -v
+        run: docker compose --profile monitoring --profile commerce down -v
 
   publish:
     name: Опубликовать проверенные образы в GHCR

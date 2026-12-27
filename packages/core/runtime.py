@@ -31,8 +31,8 @@ def connect(role: str) -> psycopg.Connection[DictRow]:
     )
 
 
-def scope(db: psycopg.Connection[DictRow]) -> None:
-    db.execute("SELECT set_config('app.store',%s,true)", (str(STORE),))
+def scope(db: psycopg.Connection[DictRow], store: UUID = STORE) -> None:
+    db.execute("SELECT set_config('app.store',%s,true)", (str(store),))
 
 
 def vector(text: str, model: str, timeout: float = 6) -> list[float]:

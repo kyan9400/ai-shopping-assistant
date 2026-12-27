@@ -87,6 +87,7 @@ class Visit:
     sid: UUID
     group: str
     visitor: str | None
+    store: UUID = STORE
 
 
 def identify(request: Request) -> Visit | None:
@@ -113,11 +114,11 @@ def record(visit: Visit | None, kind: str) -> None:
         return
     try:
         with connect("api") as db:
-            scope(db)
+            scope(db, visit.store)
             if kind == "search":
                 db.execute(
                     "INSERT INTO shop.visits(store_id,session_id,visitor,cohort) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                    (STORE, visit.sid, visit.visitor, visit.group),
+                    (visit.store, visit.sid, visit.visitor, visit.group),
                 )
             # Событие каждого вида записывается один раз за окно сессии.
             row = db.execute(
@@ -165,7 +166,12 @@ def assess(products: Data, answers: list[Data]) -> int:
 
 
 def save_quality(
-    mode: str, products: Data, answers: list[Data], elapsed: float, first: float | None
+    mode: str,
+    products: Data,
+    answers: list[Data],
+    elapsed: float,
+    first: float | None,
+    store: UUID = STORE,
 ) -> None:
     valid = assess(products, answers)
     TOTAL.labels(mode).inc()
@@ -176,12 +182,12 @@ def save_quality(
     CLAIMS.labels("unsupported").inc(len(answers) - valid)
     try:
         with connect("api") as db:
-            scope(db)
+            scope(db, store)
             db.execute(
                 """INSERT INTO shop.quality(store_id,mode,channel,elapsed_ms,first_ms,claims,supported,found)
             VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
-                    STORE,
+                    store,
                     mode,
                     products.get("channel", "none"),
                     round(elapsed * 1000),
@@ -225,7 +231,7 @@ async def observe(source: AsyncGenerator[str, None], visit: Visit | None) -> Asy
     finally:
         if visit and visit.group == "C":
             await run_in_threadpool(
-                save_quality, mode, products, answers, monotonic() - started, first
+                save_quality, mode, products, answers, monotonic() - started, first, visit.store
             )
     yield chunk
 

@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator, Iterator
 from contextlib import aclosing, contextmanager
 from time import monotonic
 from typing import Any
+from uuid import UUID
 
 import httpx
 import psycopg
@@ -51,10 +52,10 @@ def key(token: str) -> str:
     return f"consult:{STORE}:" + digest(token)
 
 
-def throttle(request: Request) -> None:
+def throttle(request: Request, bucket: str = "") -> None:
     with cache() as client:
         ip = request.client.host if request.client else "unknown"
-        if int(str(client.eval(LIMIT_SCRIPT, 1, "consult:limit:" + digest(ip)))) > 60:
+        if int(str(client.eval(LIMIT_SCRIPT, 1, "consult:limit:" + digest(bucket or ip)))) > 60:
             raise HTTPException(429, "Слишком много запросов. Повторите через пять минут.")
 
 
@@ -80,30 +81,33 @@ def remember(token: str, state: Data) -> bool:
 
 
 @contextmanager
-def demo() -> Iterator[DB]:
+def demo(store: UUID = STORE) -> Iterator[DB]:
     with connect("api") as db:
-        scope(db)
-        if not db.execute("SELECT 1 FROM shop.stores WHERE host='demo.example'").fetchone():
+        scope(db, store)
+        if not db.execute(
+            "SELECT 1 FROM shop.stores WHERE store_id=%s AND (%s OR host='demo.example')",
+            (store, store != STORE),
+        ).fetchone():
             raise HTTPException(404, "Учебный магазин не подключён.")
         yield db
 
 
-def current(skus: list[str]) -> list[Data]:
-    with demo() as db:
+def current(skus: list[str], store: UUID = STORE, quantity: int = 1) -> list[Data]:
+    with demo(store) as db:
         return db.execute(
             """SELECT i.sku,i.title,i.weight_g,i.ram_gb,i.version_id AS version,
           o.price_minor,o.confirmed_at,i.path,true AS available
           FROM shop.items i JOIN shop.offers o USING(store_id,sku)
           JOIN shop.stores s ON (s.store_id,s.live_version)=(i.store_id,i.version_id)
           JOIN shop.versions v ON (i.store_id,i.version_id)=(v.store_id,v.version_id)
-          WHERE v.approved AND o.stock>0 AND o.confirmed_at BETWEEN statement_timestamp()-interval '15 minutes' AND statement_timestamp()
+          WHERE v.approved AND o.stock>=%s AND o.confirmed_at BETWEEN statement_timestamp()-interval '15 minutes' AND statement_timestamp()
           AND i.sku=ANY(%s::text[]) ORDER BY array_position(%s::text[],i.sku)""",
-            (skus, skus),
+            (quantity, skus, skus),
         ).fetchall()
 
 
-def unchanged(items: list[Data]) -> bool:
-    rows = current([x["sku"] for x in items])
+def unchanged(items: list[Data], store: UUID = STORE) -> bool:
+    rows = current([x["sku"] for x in items], store)
     return len(items) == len(rows) and all(
         all(x[k] == y[k] for k in ("sku", "version", "price_minor", "confirmed_at"))
         for x, y in zip(items, rows, strict=True)
@@ -120,11 +124,12 @@ def merge(text: str, previous: Data) -> Search:
 
 
 def retrieve(text: str, state: Data, compare: bool) -> Data:
+    store = state.get("store", STORE)
     if compare:
         refs = state.get("refs", [])[:2]
         if len(refs) < 2:
             raise HTTPException(422, "Сначала подберите хотя бы два ноутбука.")
-        rows = current([r["sku"] for r in refs])
+        rows = current([r["sku"] for r in refs], store)
         if len(rows) != 2 or any(
             x["version"] != state["version"] or x["price_minor"] != r["price_minor"]
             for x, r in zip(rows, refs, strict=True)
@@ -138,7 +143,7 @@ def retrieve(text: str, state: Data, compare: bool) -> Data:
         }
     args = merge(text, state.get("filters", {}))
     args.favorites = state.get("favorites", [])
-    return rank(args, demo, lexical_only=state.get("variant") == "A")
+    return rank(args, lambda: demo(store), lexical_only=state.get("variant") == "A")
 
 
 def event(kind: str, **data: Any) -> str:
@@ -240,7 +245,9 @@ async def stream(text: str, token: str | None, state: Data) -> AsyncGenerator[st
                         async for name in plan:
                             if name in sent:
                                 continue
-                            if not await run_in_threadpool(unchanged, items):
+                            if not await run_in_threadpool(
+                                unchanged, items, state.get("store", STORE)
+                            ):
                                 yield event(
                                     "error", text="Цена или наличие изменились. Обновите подборку."
                                 )
@@ -258,7 +265,7 @@ async def stream(text: str, token: str | None, state: Data) -> AsyncGenerator[st
     required = ["Стоимость", "Вес", "Память"] if compare else ["Данные1"]
     for name in required:
         if name not in sent:
-            if not await run_in_threadpool(unchanged, items):
+            if not await run_in_threadpool(unchanged, items, state.get("store", STORE)):
                 yield event("error", text="Предложения изменились. Повторите поиск.")
                 return
             yield answer(facts[name], items)
