@@ -1,0 +1,16 @@
+flowchart TB
+  Git["GitHub Actions<br/>тесты, сборка и проверка образов"] -->|После согласования| GH["GHCR<br/>хеши образов"]
+  GH -->|Параметры выпуска| Argo["Argo CD<br/>ручная синхронизация"]
+  TF["Terraform<br/>план Yandex Cloud"] -.->|Инфраструктура| Cluster
+  Argo -->|Helm| Cluster["Kubernetes<br/>политики и хранилища"]
+  Cluster --> M["Миграции PostgreSQL"]
+  M --> Ready["Проверки готовности<br/>схема и брокер Kafka"]
+  Ready --> API["API и обработчики"]
+  API -->|Метрики| Prom["Prometheus и Grafana"]
+  Cluster --> Cron["Ежечасная копия<br/>pg_dump и restic"]
+  Cron --> S3[("Object Storage")]
+  S3 -->|Выбор снимка| DR["Отдельная база<br/>проверка и сверка"]
+  classDef main fill:#302574,color:#fff,stroke:#302574
+  classDef safe fill:#D9F5ED,color:#174B43,stroke:#65A695
+  class Cluster,API main
+  class DR,Prom safe

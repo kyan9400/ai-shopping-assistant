@@ -1,0 +1,16 @@
+flowchart TB
+  Widget["Виджет и SDK<br/>JavaScript"] -->|REST, GraphQL, SSE| API["FastAPI<br/>магазин и права"]
+  Admin["Кабинет магазина"] -->|Импорт и отчёты| API
+  Shop["Сервер магазина"] -->|Сеанс и уведомления| API
+  API <-->|Условия диалога| Redis[("Redis")]
+  API <-->|Факты и ключи| Model["Ollama<br/>при наличии модели"]
+  API <-->|Поиск и команды| DB[("PostgreSQL и pgvector<br/>каталог, события, очереди")]
+  DB <-->|Версии| Import["Импорт каталога"]
+  DB <-->|Команды| Deliver["Обработчик доставки"]
+  DB -->|Исходящие события| Worker["Публикация событий"]
+  Deliver <-->|Запрос и подтверждение| Target["Корзина и CRM продавца"]
+  Worker --> Kafka["Kafka"]
+  classDef main fill:#302574,color:#fff,stroke:#302574
+  classDef external fill:#D9F5ED,color:#174B43,stroke:#65A695
+  class API,DB main
+  class Shop,Target external

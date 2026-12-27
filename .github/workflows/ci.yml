@@ -84,6 +84,7 @@ jobs:
         run: |
           uv run --no-project --with playwright==1.62.0 python -m playwright install --with-deps chromium
           uv run --no-project --with playwright==1.62.0 python checks/web_check.py
+          uv run --no-project --with playwright==1.62.0 python checks/portfolio_check.py
       - name: Проверить сборку, миграции, подбор и доставку в Kafka
         run: |
           python scripts/init_dev.py

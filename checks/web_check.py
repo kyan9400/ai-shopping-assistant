@@ -11,14 +11,16 @@ def check():
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         for w in [1440, 390, 1024, 768, 320]:
-            verify(browser, w, url)
+            verify(browser, w, url, Path(sys.argv[1]) if len(sys.argv) > 1 else None)
         browser.close()
 
 
-def verify(browser, w, url):
+def verify(browser, w, url, directory=None, offline=False):
     p = browser.new_page(
         viewport={"width": w, "height": 900}, has_touch=w <= 900, reduced_motion="reduce"
     )
+    if offline:
+        p.context.set_offline(True)
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -28,8 +30,8 @@ def verify(browser, w, url):
 
     def capture(name):
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (w, name)
-        if len(sys.argv) > 1 and w in [1440, 390]:
-            p.screenshot(path=str(Path(sys.argv[1]) / f"{w}-{name}.png"), full_page=w > 900)
+        if directory is not None and w in [1440, 390]:
+            p.screenshot(path=str(directory / f"{w}-{name}.png"), full_page=w > 900)
 
     def click(a):
         p.locator(f'[data-a="{a}"]').first.click()
