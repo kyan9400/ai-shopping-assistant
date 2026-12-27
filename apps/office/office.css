@@ -310,3 +310,92 @@ nav button {
     transition: none;
   }
 }
+#upload {
+  padding: 18px;
+  border: 1px dashed #b6b5d7;
+  background: #f8f8ff;
+  border-radius: 16px;
+}
+#upload input[type="file"] {
+  padding: 6px;
+  max-width: 100%;
+}
+#upload label {
+  min-width: 0;
+}
+#upload button {
+  justify-self: start;
+}
+#current {
+  font-weight: 600;
+  color: var(--accent);
+}
+.mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+#report h2,
+#history h2 {
+  margin-top: 24px;
+}
+#report .primary {
+  margin-top: 18px;
+}
+#panel summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 8px 0;
+}
+#report .scroll {
+  max-height: 210px;
+  overflow: auto;
+}
+@media (max-width: 720px) {
+  #upload {
+    padding: 10px;
+  }
+  #upload input {
+    font-size: 14px;
+  }
+  nav button {
+    line-height: 1.2;
+  }
+}
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  flex-wrap: wrap;
+}
+.choose span:first-child {
+  padding: 10px 14px;
+  border: 1px solid #cdd1df;
+  background: white;
+  border-radius: 10px;
+}
+.choose:focus-within span:first-child {
+  outline: 3px solid #098081;
+}
+.choose input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+}
+#filename {
+  font-weight: 400;
+  color: var(--muted);
+}
+#find {
+  margin: 12px 0;
+}
+#results .title {
+  margin-top: 16px;
+}
+#upload {
+  grid-template-columns: minmax(0, 1fr);
+}

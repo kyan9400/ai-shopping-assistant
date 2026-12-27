@@ -2,6 +2,16 @@
 
 Самостоятельный проект для портфолио инженера внедрения ИИ. Задача пилота — подобрать ноутбук по запросу на русском языке и подключить второй магазин без правок кода. На этапе 3 работают поиск FastAPI и передача событий учебного магазина в Kafka. Этап 4 добавляет автономный интерфейс «Спутник».
 
+## Этап 6 · Импорт и версии
+
+После запуска войдите в кабинет как владелец или редактор каталога. Откройте «Импорт и версии», выберите файл, нажмите «Проверить файл». После проверки сверьте первые десять строк и ошибки. Публикация заменяет весь состав каталога только после подтверждения. Предыдущую версию можно выбрать из истории.
+
+[Инструкция, сопоставление полей и API](docs/catalog.md) · [CSV](docs/catalog/sample.csv) · [Excel](docs/catalog/sample.xlsx) · [YML](docs/catalog/sample.yml)
+
+Шаблоны содержат архивные даты. Чтобы получить свежие синтетические предложения, выполните `uv run --locked python scripts/catalog_samples.py` и загрузите файл из папки samples. Данные старше 15 минут скрыты из поиска.
+
+Для обновления стенда этапа 5 сохраните резервную копию, выполните первые две команды ниже. Повторно загружать демонстрационные данные и создавать владельца при этом не нужно.
+
 ## Этап 5 · Кабинет магазина
 
 Владелец управляет магазинами и сотрудниками, редактор обновляет цены и остатки, аналитик видит статистику. Кабинет работает через FastAPI и PostgreSQL. [Подробное руководство и матрица ролей](docs/office.md).
@@ -10,7 +20,7 @@
 
 ```sh
 python scripts/init_dev.py
-docker compose up -d --build api worker
+docker compose up -d --build api worker importer
 docker compose run --rm --no-deps migrate python -m database.seed
 docker compose run --rm --no-deps migrate python -m database.account owner@shop.test --owner 00000000-0000-4000-8000-000000000001 --create-stores
 ```
@@ -41,7 +51,7 @@ uv run --no-project --with playwright==1.62.0 python checks/web_check.py
 
 ```sh
 python scripts/init_dev.py
-docker compose up -d --build api worker
+docker compose up -d --build api worker importer
 docker compose run --rm --no-deps migrate python -m database.seed
 python checks/compose_check.py
 ```

@@ -15,11 +15,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from apps.api.catalog import router as catalog_router
 from apps.api.office import router
 from packages.core.runtime import STORE, connect, scope, secret, vector
 
-app = FastAPI(title="Помощник покупателя", version="0.5.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.6.0", docs_url=None, redoc_url=None)
 app.include_router(router)
+app.include_router(catalog_router)
 office_dir = Path(__file__).resolve().parents[1] / "office"
 app.mount("/office", StaticFiles(directory=office_dir, html=True), name="office")
 

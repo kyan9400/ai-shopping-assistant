@@ -48,8 +48,12 @@ function login() {
 async function request(path, method = "GET", body) {
   const res = await fetch("/api/v1/office" + path, {
     method,
-    headers: { "X-Shop-Request": "1", "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: {
+      "X-Shop-Request": "1",
+      "Content-Type":
+        body instanceof File ? "application/octet-stream" : "application/json",
+    },
+    body: body instanceof File ? body : body ? JSON.stringify(body) : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
   });
@@ -109,25 +113,21 @@ function draw() {
   }
   const tabs = {
     items: "Каталог",
+    imports: "Импорт и версии",
     stats: "Аналитика",
     members: "Сотрудники",
     audit: "Журнал",
   };
-  const allowed = Object.keys(tabs).filter((k) => info[k] !== undefined);
+  const allowed = Object.keys(tabs).filter(
+    (k) => info[k === "imports" ? "items" : k] !== undefined,
+  );
   if (!allowed.includes(tab)) tab = allowed[0];
   screenEl.innerHTML = `<div class="toolbar"><label>Магазин<select id="stores">${me.stores.map((s) => `<option value="${s.store_id}" ${s.store_id === store.store_id ? "selected" : ""}>${esc(s.host)}</option>`).join("")}</select></label>${add}</div>
  <div class="title"><div><h1>${esc(store.name)}</h1><p>${esc(store.region)} · ${roles[info.permission]}</p></div><div class="actions">${btn("refresh", "Обновить")}${info.permission === "owner" ? btn("edit", "Настройки") : ""}</div></div>
  <nav>${allowed.map((k) => btn("tab", tabs[k], k, k === tab ? "active" : "")).join("")}</nav><section id="panel"></section>`;
   const panel = $("#panel");
-  if (tab === "items")
-    panel.innerHTML =
-      "<h2>Цены и остатки</h2><p>В поиске участвуют товары в наличии с подтверждением за последние 15 минут.</p>" +
-      (info.items
-        .map(
-          (x, i) =>
-            `<div class="row"><div><strong>${esc(x.title)}</strong><small>${esc(x.sku)} · ${x.stock} шт.</small></div><div>${money(x.price_minor)}<small class="${x.stale ? "warn" : ""}">${x.stale ? "Цена устарела" : time(x.confirmed_at)}</small></div>${btn("offer", "Изменить", i)}</div>`,
-        )
-        .join("") || "<p>Каталог пуст. Загрузите первую версию каталога.</p>");
+  if (tab === "imports") showImports(panel);
+  if (tab === "items") showProducts(panel);
   if (tab === "stats")
     panel.innerHTML =
       '<h2>События магазина</h2><p>Все зарегистрированные события за всё время</p><div class="stats">' +
@@ -264,6 +264,7 @@ document.addEventListener("submit", async (e) => {
     a = form.id,
     i = form.dataset.index,
     data = Object.fromEntries(new FormData(form));
+  if (a === "upload" || a === "release") return;
   const submit = form.querySelector(".primary");
   submit.disabled = true;
   const epoch = version;

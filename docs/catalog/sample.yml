@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<yml_catalog date="2024-01-01T00:00:00+00:00">
+  <shop>
+    <categories>
+      <category id="1">Ноутбуки</category>
+    </categories>
+    <offers>
+      <offer id="S01" available="true">
+        <name>Север Про</name>
+        <url>/p/s01</url>
+        <price>114900</price>
+        <currencyId>RUB</currencyId>
+        <categoryId>1</categoryId>
+        <count>5</count>
+        <param name="Память">32</param>
+        <param name="Вес">1450</param>
+      </offer>
+      <offer id="S02" available="true">
+        <name>Вектор</name>
+        <url>/p/s02</url>
+        <price>120000</price>
+        <currencyId>RUB</currencyId>
+        <categoryId>1</categoryId>
+        <count>3</count>
+        <param name="Память">32</param>
+        <param name="Вес">1600</param>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

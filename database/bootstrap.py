@@ -19,6 +19,7 @@ if __name__ == "__main__":
             ("api", "shop_reader"),
             ("worker", "shop_dispatch"),
             ("office", "shop_office"),
+            ("loader", "shop_loader"),
         ]:
             login = "shop_" + name + "_login"
             if not db.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (login,)).fetchone():

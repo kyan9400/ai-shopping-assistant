@@ -270,11 +270,13 @@ def overview(sid: UUID, request: Request) -> dict[str, Any]:
                 for r in db.execute("SELECT kind,count(*) AS amount FROM shop.events GROUP BY kind")
             }
         if role in ("owner", "catalog"):
-            data["items"] = (
-                db.execute("""SELECT sku,title,price_minor,stock,confirmed_at,confirmed_at<now()-interval '15 minutes' AS stale
-            FROM shop.stores s JOIN shop.items i ON (s.store_id,s.live_version)=(i.store_id,i.version_id)
-            JOIN shop.offers o USING(sku) WHERE i.store_id=o.store_id ORDER BY sku LIMIT 200""").fetchall()
-            )
+            data["items"] = db.execute(
+                """SELECT i.sku,i.title,o.price_minor,o.stock,o.confirmed_at,o.confirmed_at<now()-interval '15 minutes' AS stale
+             FROM shop.items i JOIN shop.offers o ON (i.store_id,i.sku)=(o.store_id,o.sku)
+             WHERE i.store_id=%s AND i.version_id=(SELECT live_version FROM shop.stores WHERE store_id=%s)
+             ORDER BY i.sku LIMIT 5000""",
+                (sid, sid),
+            ).fetchall()
         return data
 
 

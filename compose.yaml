@@ -74,7 +74,7 @@ services:
       target: migration
     depends_on:
       db: {condition: service_healthy}
-    secrets: [admin,api,worker,office]
+    secrets: [admin,api,worker,office,loader]
   api:
     <<: *app
     ports: ["127.0.0.1:${SHOP_PORT:-8094}:8000"]
@@ -87,6 +87,20 @@ services:
       interval: 6s
       retries: 20
       timeout: 7s
+  importer:
+    <<: *app
+    command: ["python","-m","apps.worker.importer"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    secrets: [loader]
+    mem_limit: 512m
+    restart: "on-failure:5"
+    tmpfs: ["/tmp:size=8m"]
+    healthcheck:
+      test: ["CMD","python","-c","import time,os;assert time.time()-os.stat('/tmp/importer').st_mtime<180"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
   worker:
     <<: *app
     command: ["python","-m","apps.worker.main"]
@@ -106,6 +120,7 @@ volumes:
   models:
   events:
 secrets:
+  loader: {file: .secrets/loader}
   office: {file: .secrets/office}
   admin: {file: .secrets/admin}
   api: {file: .secrets/api}

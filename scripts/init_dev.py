@@ -8,7 +8,7 @@ directory = Path(__file__).resolve().parents[1] / ".secrets"
 directory.mkdir(mode=0o700, exist_ok=True)
 if os.name == "posix":
     directory.chmod(0o700)
-for name in ("admin", "api", "worker", "office", "token", "connector"):
+for name in ("admin", "api", "worker", "office", "loader", "token", "connector"):
     path = directory / name
     if not path.exists():
         with path.open("x", encoding="ascii") as f:

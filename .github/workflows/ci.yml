@@ -44,7 +44,7 @@ jobs:
         run: |
           python scripts/init_dev.py
           docker compose config -q
-          docker compose up -d --build api worker
+          docker compose up -d --build api worker importer
           docker compose run --rm --no-deps migrate alembic current --check-heads
           docker compose run --rm --no-deps migrate python -m database.seed
           python checks/compose_check.py
@@ -52,6 +52,10 @@ jobs:
         env:
           SHOP_TEST_OFFICE: '1'
         run: uv run --no-project --with playwright==1.62.0 python checks/office_check.py
+      - name: Проверить файлы, выпуск каталога и синхронизацию
+        env:
+          SHOP_TEST_OFFICE: '1'
+        run: uv run --no-project --with playwright==1.62.0 python checks/catalog_check.py
       - name: Проверить модель и подготовить образы к выпуску
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
