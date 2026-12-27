@@ -8,7 +8,10 @@ const mobile = matchMedia("(max-width: 900px)"),
   input = $("#query");
 let items = [],
   active,
-  timer;
+  timer,
+  account = {},
+  thread = null,
+  loading = true;
 const rub = (n) => (n / 100).toLocaleString("ru-RU") + " ₽";
 const ram = (x) => (x.ram_gb ? x.ram_gb + " ГБ" : "Память неизвестна");
 const weight = (x) => (x.weight_g ? x.weight_g + " г" : "Вес неизвестен");
@@ -41,6 +44,26 @@ function say(text, cls = "") {
   return p;
 }
 function controls() {
+  const human = thread && thread.status !== "bot";
+  $(".quick").hidden = !!human;
+  $(".chatTop strong").textContent = human ? "Оператор" : "ИИ-помощник";
+  $(".chatTop small").textContent = human
+    ? thread.status === "waiting"
+      ? "Ожидаем ответа"
+      : "На связи"
+    : account.profile
+      ? "История сохраняется"
+      : "Гостевой режим";
+  $("#handoff").textContent = human ? "К помощнику" : "Оператор";
+  $("#favorites").textContent =
+    "Избранное" +
+    (account.favorites?.length ? " · " + account.favorites.length : "");
+  $("#profile").textContent = account.profile?.name || "Мой профиль";
+  for (const b of document.querySelectorAll(
+    ".tools button,#profile,.save,.rating",
+  ))
+    b.disabled = loading || !!active;
+  $('[data-a="clear"]').disabled = loading || !!(account.profile && active);
   document
     .querySelectorAll(
       '#send button,.quick button,[data-a="compare"],[data-a="sample"]',
@@ -48,7 +71,9 @@ function controls() {
     .forEach(
       (b) =>
         (b.disabled =
-          !!active || (b.dataset.a === "compare" && items.length < 2)),
+          loading ||
+          !!active ||
+          (b.dataset.a === "compare" && (items.length < 2 || human))),
     );
 }
 function home() {
@@ -64,7 +89,7 @@ function home() {
     '<h1>Какой ноутбук вам подойдёт?</h1><p>Задайте вопрос в чате или начните с примера. Каждую рекомендацию можно проверить по карточке товара.</p><button class="primary" data-a="sample">Для разработки до 120 000 ₽ · 32 ГБ · до 1,6 кг</button></div>';
   controls();
 }
-function render(data) {
+function render(data, historical = false) {
   items = data.items;
   view.innerHTML = '<h1></h1><div class="tags"></div><div class="cards"></div>';
   $("h1").textContent = items.length
@@ -77,6 +102,8 @@ function render(data) {
     f.max_weight_g && "до " + f.max_weight_g + " г",
   ])
     if (tag) add($(".tags"), "span", tag);
+  if (historical) add($(".tags"), "span", "Из истории · проверьте цену");
+  if (data.personalized) add($(".tags"), "span", "Учтено избранное");
   if (!items.length)
     add(view, "p", "Измените условия в чате или очистите диалог.");
   items.forEach((x, i) => {
@@ -91,6 +118,19 @@ function render(data) {
     const spec = add(box, "div", "", "spec");
     spec.innerHTML = icon("chip") + ram(x) + icon("weight") + weight(x);
     add(box, "strong", rub(x.price_minor), "price");
+    if (historical) card.querySelector(".stock").textContent = "Из истории";
+    const save = add(
+      box,
+      "button",
+      account.favorites?.includes(x.sku) ? "♥ В избранном" : "♡ В избранное",
+      "save",
+    );
+    save.dataset.sku = x.sku;
+    save.setAttribute(
+      "aria-pressed",
+      String(!!account.favorites?.includes(x.sku)),
+    );
+    save.onclick = () => toggleFavorite(x.sku);
     add(box, "button", "Проверить цену и открыть", "outline").onclick = () =>
       inspect(x);
   });
@@ -120,7 +160,7 @@ async function inspect({ sku, version, price_minor }) {
   try {
     const x = await (
       await request(
-        "/check",
+        (thread ? "/chats/" + thread.id : "") + "/check",
         { sku, version, price_minor },
         AbortSignal.timeout(8000),
       )
@@ -174,12 +214,16 @@ function receive(block) {
     case "event: error":
       throw new Error(d.text);
     case "event: done":
+      if (d.id && thread) {
+        thread.revision = d.revision;
+        ratingButton(d.id);
+      }
       log.dataset.mode = d.mode;
       break;
   }
 }
 async function ask(text) {
-  if (active || !text.trim()) return;
+  if (loading || active || !text.trim()) return;
   chat(true);
   input.value = "";
   delete log.dataset.mode;
@@ -187,11 +231,20 @@ async function ask(text) {
   const ctrl = (active = new AbortController());
   controls();
   clearTimeout(timer);
-  timer = setTimeout(clear, 1800000);
+  if (!account.profile) timer = setTimeout(clear, 1800000);
   try {
+    if (account.profile && !thread) await createThread();
+    if (thread && thread.status !== "bot") {
+      await call("/chats/" + thread.id + "/send", "POST", {
+        text,
+        revision: thread.revision,
+      });
+      await restore(thread.id);
+      return;
+    }
     const r = await request(
-      "",
-      { text },
+      thread ? "/chats/" + thread.id + "/turn" : "",
+      thread ? { text, revision: thread.revision } : { text },
       AbortSignal.any([ctrl.signal, AbortSignal.timeout(20000)]),
     );
     let buf = "";
@@ -204,7 +257,10 @@ async function ask(text) {
     }
     if (!log.dataset.mode) throw new Error("Ответ прерван. Повторите запрос.");
   } catch (e) {
-    if (active === ctrl) say(problem(e));
+    if (active === ctrl) {
+      input.value = text;
+      say(problem(e));
+    }
   } finally {
     if (active === ctrl) {
       active = null;
@@ -214,6 +270,11 @@ async function ask(text) {
   }
 }
 async function clear() {
+  if (account.profile) {
+    if (thread) confirmRemoval(false);
+    else home();
+    return;
+  }
   active?.abort();
   clearTimeout(timer);
   dialog.close();

@@ -473,3 +473,7 @@ nav button {
     padding-block: 8px;
   }
 }
+.transcript {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

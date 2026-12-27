@@ -49,6 +49,11 @@ jobs:
           docker compose run --rm --no-deps migrate python -m database.seed
           python checks/compose_check.py
           python checks/ranking_check.py lexical
+      - name: Проверить переписку, персонализацию и передачу оператору
+        env:
+          SHOP_TEST_OFFICE: '1'
+          SHOP_RESTART: '1'
+        run: uv run --no-project --with playwright==1.62.0 python checks/dialogs_check.py
       - name: Проверить вход, полномочия и изоляцию двух магазинов
         env:
           SHOP_TEST_OFFICE: '1'
@@ -67,6 +72,7 @@ jobs:
           docker compose exec -T ollama ollama pull qwen3-embedding:0.6b
           docker compose run --rm --no-deps migrate python -m database.seed --multilingual
           python checks/ranking_check.py hybrid
+          SHOP_TEST_OFFICE=1 python checks/memory_check.py
           SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/discovery_check.py
           docker compose exec -T ollama ollama pull qwen2.5:0.5b
           docker compose exec -T api python -m packages.core.consultant

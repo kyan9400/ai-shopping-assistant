@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="consultant.css" />
     <script defer src="ui.js"></script>
     <script defer src="consultant.js"></script>
+    <script defer src="consultant-profile.js"></script>
   </head>
   <body>
     <header>
@@ -38,7 +39,7 @@
             Сравнить первые два
           </button>
         </nav>
-        <span class="demo">Демомагазин</span>
+        <button class="outline" id="profile">Мой профиль</button>
       </div>
     </header>
     <main>
@@ -61,6 +62,11 @@
             data-i="x"
             aria-label="Закрыть чат"
           ></button>
+        </div>
+        <div class="tools">
+          <button id="history">Диалоги</button
+          ><button id="favorites">Избранное</button
+          ><button id="handoff">Оператор</button>
         </div>
         <div id="messages" role="log" aria-label="Переписка"></div>
         <div class="bottom">

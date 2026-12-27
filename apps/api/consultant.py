@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 import secrets
-from collections.abc import AsyncGenerator, AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import aclosing, contextmanager
 from time import monotonic
 from typing import Any
@@ -50,11 +50,16 @@ def key(token: str) -> str:
     return f"consult:{STORE}:" + digest(token)
 
 
-def context(request: Request) -> tuple[str, Data]:
+def throttle(request: Request) -> None:
     with cache() as client:
         ip = request.client.host if request.client else "unknown"
         if int(str(client.eval(LIMIT_SCRIPT, 1, "consult:limit:" + digest(ip)))) > 60:
             raise HTTPException(429, "Слишком много запросов. Повторите через пять минут.")
+
+
+def context(request: Request) -> tuple[str, Data]:
+    throttle(request)
+    with cache() as client:
         token = request.cookies.get(COOKIE, "")
         previous = client.get(key(token)) if token else None
         if previous:
@@ -126,7 +131,9 @@ def retrieve(text: str, state: Data, compare: bool) -> Data:
             "version": state["version"],
             "channel": "catalog",
         }
-    return rank(merge(text, state.get("filters", {})), demo)
+    args = merge(text, state.get("filters", {}))
+    args.favorites = state.get("favorites", [])
+    return rank(args, demo)
 
 
 def event(kind: str, **data: Any) -> str:
@@ -171,7 +178,7 @@ def cards(items: list[Data]) -> list[Data]:
     ]
 
 
-async def stream(text: str, token: str, state: Data) -> AsyncGenerator[str, None]:
+async def stream(text: str, token: str | None, state: Data) -> AsyncGenerator[str, None]:
     started = monotonic()
     yield event("status", text="Проверяю каталог и наличие…")
     compare = bool(re.search(r"сравни|разниц[ауеы]|чем отличаются", text.lower()))
@@ -180,10 +187,17 @@ async def stream(text: str, token: str, state: Data) -> AsyncGenerator[str, None
     filters = result["filters"]
     refs = [{"sku": x["sku"], "price_minor": x["price_minor"]} for x in items]
     saved = {"refs": refs, "filters": filters, "version": result["version"]}
-    if not await run_in_threadpool(remember, token, saved):
+    if token is not None and not await run_in_threadpool(remember, token, saved):
         yield event("error", text="Сеанс завершён. Начните новый подбор.")
         return
-    yield event("products", items=cards(items), filters=filters, channel=result["channel"])
+    yield event(
+        "products",
+        items=cards(items),
+        filters=filters,
+        channel=result["channel"],
+        version=result["version"],
+        personalized=result.get("personalized", False),
+    )
     if not items:
         yield event(
             "notice",
@@ -242,7 +256,7 @@ async def stream(text: str, token: str, state: Data) -> AsyncGenerator[str, None
     yield event("done", mode="llm" if model_ok else "catalog")
 
 
-async def safe_stream(text: str, token: str, state: Data) -> AsyncIterator[str]:
+async def safe_stream(text: str, token: str | None, state: Data) -> AsyncGenerator[str, None]:
     try:
         async with aclosing(stream(text, token, state)) as source:
             async for chunk in source:
@@ -289,6 +303,10 @@ def forget(request: Request, response: Response) -> Data:
 @router.post("/check", summary="Проверить цену перед открытием карточки")
 def check(data: Check, request: Request) -> Data:
     _, state = context(request)
+    return verify(data, state)
+
+
+def verify(data: Check, state: Data) -> Data:
     if state.get("version") != data.version or {
         "sku": data.sku,
         "price_minor": data.price_minor,

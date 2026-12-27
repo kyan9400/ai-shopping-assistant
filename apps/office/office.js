@@ -118,16 +118,19 @@ function draw() {
     stats: "Аналитика",
     members: "Сотрудники",
     audit: "Журнал",
+    support: "Обращения",
   };
-  const allowed = Object.keys(tabs).filter(
-    (k) =>
-      info[["imports", "discovery"].includes(k) ? "items" : k] !== undefined,
+  const allowed = Object.keys(tabs).filter((k) =>
+    k === "support"
+      ? info.permission === "owner"
+      : info[["imports", "discovery"].includes(k) ? "items" : k] !== undefined,
   );
   if (!allowed.includes(tab)) tab = allowed[0];
   screenEl.innerHTML = `<div class="toolbar"><label>Магазин<select id="stores">${me.stores.map((s) => `<option value="${s.store_id}" ${s.store_id === store.store_id ? "selected" : ""}>${esc(s.host)}</option>`).join("")}</select></label>${add}</div>
  <div class="title"><div><h1>${esc(store.name)}</h1><p>${esc(store.region)} · ${roles[info.permission]}</p></div><div class="actions">${btn("refresh", "Обновить")}${info.permission === "owner" ? btn("edit", "Настройки") : ""}</div></div>
  <nav>${allowed.map((k) => btn("tab", tabs[k], k, k === tab ? "active" : "")).join("")}</nav><section id="panel"></section>`;
   const panel = $("#panel");
+  if (tab === "support") showSupport(panel);
   if (tab === "discovery") showDiscovery(panel);
   if (tab === "imports") showImports(panel);
   if (tab === "items") showProducts(panel);

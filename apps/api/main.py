@@ -17,14 +17,16 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from apps.api.catalog import router as catalog_router
 from apps.api.consultant import router as consultant_router
+from apps.api.dialogs import router as dialogs_router
 from apps.api.office import DB, authorized, protect, router
 from apps.api.ranking import Recommendations, Search, Selection, rank
 from packages.core.runtime import STORE, connect, scope, secret
 
-app = FastAPI(title="Помощник покупателя", version="0.8.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.9.0", docs_url=None, redoc_url=None)
 app.include_router(router)
 app.include_router(catalog_router)
 app.include_router(consultant_router)
+app.include_router(dialogs_router)
 office_dir = Path(__file__).resolve().parents[1] / "office"
 app.mount("/office", StaticFiles(directory=office_dir, html=True), name="office")
 
@@ -36,7 +38,13 @@ def storefront() -> FileResponse:
 
 @app.get("/consultant/{asset}", include_in_schema=False)
 def client_asset(asset: str) -> FileResponse:
-    if asset not in {"style.css", "ui.js", "consultant.css", "consultant.js"}:
+    if asset not in {
+        "style.css",
+        "ui.js",
+        "consultant.css",
+        "consultant.js",
+        "consultant-profile.js",
+    }:
         raise HTTPException(404, "Файл не найден.")
     return FileResponse(office_dir.parent / "web" / asset)
 

@@ -89,7 +89,7 @@ def flow(browser, width):
     if not small:
         try:
             change(12100000)
-            p.locator("article button").nth(1).click()
+            p.locator("article button.outline").nth(1).click()
             expect(p.locator("dialog")).to_contain_text("121 000 ₽. Цена выше вашего бюджета")
             assert p.url == base + "/consultant/"
             p.keyboard.press("Escape")

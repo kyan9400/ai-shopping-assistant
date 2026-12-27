@@ -6,6 +6,7 @@
 !apps/**
 apps/web/*
 !apps/web/consultant.*
+!apps/web/consultant-profile.js
 !apps/web/style.css
 !apps/web/ui.js
 !database/

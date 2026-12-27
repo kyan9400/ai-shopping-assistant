@@ -71,3 +71,138 @@ dialog a {
     font-size: 12px;
   }
 }
+.tools,
+.dialogHead,
+.duo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tools {
+  border-bottom: 1px solid var(--line);
+  padding: 0 12px;
+  gap: 0;
+  flex-wrap: wrap;
+}
+.tools button,
+.rating,
+.danger {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 0 8px;
+  min-height: 40px;
+}
+#profile {
+  max-width: 160px;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.feedback {
+  margin: -6px 0 8px;
+}
+.rating {
+  background: var(--wash);
+  border-radius: 16px;
+}
+.dialogHead {
+  margin-bottom: 18px;
+}
+.dialogHead .icon {
+  font-size: 24px;
+}
+.choices,
+.choices label,
+.favoriteRow {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.choices label {
+  font-size: 14px;
+  gap: 6px;
+  font-weight: 600;
+}
+.choices input,
+.choices select,
+.choices textarea {
+  font: inherit;
+  padding: 10px;
+  border: 1px solid #b7bdce;
+  color: var(--ink);
+  border-radius: 10px;
+  background: white;
+  width: 100%;
+  min-height: 44px;
+}
+.choices textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.choices .opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+.opt input {
+  width: 20px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.choices small {
+  line-height: 1.5;
+}
+.choices button {
+  white-space: normal;
+  height: auto;
+  padding-block: 10px;
+}
+.danger,
+dialog [role="alert"] {
+  color: #a12940;
+}
+.historyRow,
+.favoriteRow {
+  background: #f5f6fb;
+  padding: 14px;
+  border-radius: 14px;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+}
+.historyRow:hover {
+  background: #eeebff;
+}
+.quick[hidden] {
+  display: none;
+}
+#messages .operator {
+  background: #ddf6ef;
+  color: #114638;
+}
+.info .save {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+@media (max-width: 710px) {
+  .info .save {
+    margin: 8px 0 0;
+  }
+  .tools button {
+    padding: 0 4px;
+  }
+  #profile {
+    max-width: 130px;
+  }
+}
+@media (max-width: 370px) {
+  .tools {
+    padding: 0 5px;
+  }
+  .tools button {
+    font-size: 12px;
+  }
+}
