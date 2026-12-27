@@ -68,7 +68,11 @@ jobs:
           docker compose run --rm --no-deps migrate python -m database.seed --multilingual
           python checks/ranking_check.py hybrid
           SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/discovery_check.py
+          docker compose exec -T ollama ollama pull qwen2.5:0.5b
+          docker compose exec -T api python -m packages.core.consultant
+          SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/consultant_check.py
           docker compose stop ollama
+          SHOP_OFFLINE=1 SHOP_TEST_OFFICE=1 uv run --no-project --with playwright==1.62.0 python checks/consultant_check.py
           python checks/ranking_check.py fallback
           for service in shopping-api shopping-migrations; do
             docker save -o "$service.tar" "$service:$SHOP_TAG"

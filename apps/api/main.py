@@ -16,15 +16,34 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from apps.api.catalog import router as catalog_router
+from apps.api.consultant import router as consultant_router
 from apps.api.office import DB, authorized, protect, router
 from apps.api.ranking import Recommendations, Search, Selection, rank
 from packages.core.runtime import STORE, connect, scope, secret
 
-app = FastAPI(title="Помощник покупателя", version="0.7.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.8.0", docs_url=None, redoc_url=None)
 app.include_router(router)
 app.include_router(catalog_router)
+app.include_router(consultant_router)
 office_dir = Path(__file__).resolve().parents[1] / "office"
 app.mount("/office", StaticFiles(directory=office_dir, html=True), name="office")
+
+
+@app.get("/consultant/", include_in_schema=False)
+def storefront() -> FileResponse:
+    return FileResponse(office_dir.parent / "web" / "consultant.html")
+
+
+@app.get("/consultant/{asset}", include_in_schema=False)
+def client_asset(asset: str) -> FileResponse:
+    if asset not in {"style.css", "ui.js", "consultant.css", "consultant.js"}:
+        raise HTTPException(404, "Файл не найден.")
+    return FileResponse(office_dir.parent / "web" / asset)
+
+
+@app.exception_handler(redis.RedisError)
+async def cache_error(request: Request, exc: redis.RedisError) -> JSONResponse:
+    return error(503, "Хранилище сеансов недоступно. Повторите позже.")
 
 
 @app.get("/", include_in_schema=False)

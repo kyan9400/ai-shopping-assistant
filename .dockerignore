@@ -4,7 +4,10 @@
 !packages/**
 !apps/
 !apps/**
-apps/web/
+apps/web/*
+!apps/web/consultant.*
+!apps/web/style.css
+!apps/web/ui.js
 !database/
 !database/**
 !db/

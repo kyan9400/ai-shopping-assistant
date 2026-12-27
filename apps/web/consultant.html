@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Спутник · Подбор ноутбуков</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="consultant.css" />
+    <script defer src="ui.js"></script>
+    <script defer src="consultant.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <strong class="logo"
+          ><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="13" fill="#5142cb" />
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="20"
+              ry="7"
+              stroke="#5142cb"
+              stroke-width="2.6"
+              fill="none"
+              transform="rotate(-36 20 20)"
+            />
+            <path
+              fill="white"
+              d="M20 11 Q21 19 29 20 Q21 21 20 29 Q19 21 11 20 Q19 19 20 11"
+            /></svg
+          >Спутник</strong
+        >
+        <nav>
+          <button data-a="openChat" data-i="star">Консультация</button
+          ><button data-a="compare" data-i="bars" disabled>
+            Сравнить первые два
+          </button>
+        </nav>
+        <span class="demo">Демомагазин</span>
+      </div>
+    </header>
+    <main>
+      <aside id="chat" aria-label="Диалог с помощником">
+        <div class="chatTop">
+          <span class="star" data-i="star"></span>
+          <div>
+            <strong>ИИ-помощник</strong><small>По каталогу магазина</small>
+          </div>
+          <button
+            data-a="clear"
+            class="icon"
+            data-i="reset"
+            aria-label="Очистить диалог"
+            title="Очистить диалог"
+          ></button
+          ><button
+            data-a="closeChat"
+            class="icon mobile"
+            data-i="x"
+            aria-label="Закрыть чат"
+          ></button>
+        </div>
+        <div id="messages" role="log" aria-label="Переписка"></div>
+        <div class="bottom">
+          <small id="progress" role="status"></small>
+          <div class="quick">
+            <button data-a="cheap">До 110 000 ₽</button
+            ><button data-a="light">До 1,5 кг</button
+            ><button data-a="compare" disabled>Сравнить</button>
+          </div>
+          <form id="send">
+            <input
+              id="query"
+              placeholder="Что для вас важно?"
+              aria-label="Сообщение"
+              maxlength="400"
+              required
+              autocomplete="off"
+            /><button
+              data-i="send"
+              class="primary icon"
+              aria-label="Отправить"
+            ></button>
+          </form>
+        </div>
+      </aside>
+      <section id="view" aria-label="Рабочая область"></section>
+      <button
+        id="launcher"
+        data-a="openChat"
+        class="primary mobile"
+        data-i="star"
+      >
+        Уточнить в чате
+      </button>
+    </main>
+    <dialog aria-labelledby="modalTitle"></dialog>
+    <div class="sr" role="status" id="status"></div>
+  </body>
+</html>

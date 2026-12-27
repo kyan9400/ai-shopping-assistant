@@ -1,0 +1,73 @@
+.intro {
+  text-align: center;
+  padding: clamp(20px, 5vw, 72px) 12px;
+  background: linear-gradient(155deg, #ebe9ff, #fff 75%);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+}
+.intro .laptop {
+  width: min(90%, 400px);
+  display: block;
+  margin: 0 auto 24px;
+}
+.intro button {
+  margin: 8px auto;
+  max-width: 100%;
+  padding-block: 12px;
+}
+.intro p {
+  max-width: 430px;
+  margin: 16px auto;
+  color: var(--muted);
+}
+#progress:not(:empty) {
+  display: block;
+  padding-bottom: 10px;
+}
+#messages p {
+  margin-bottom: 10px;
+  padding: 10px 14px;
+}
+#messages .cite {
+  display: inline-flex;
+  font-size: 13px;
+  background: white;
+  color: var(--accent);
+  padding: 0 10px;
+  min-height: 34px;
+  margin: 6px 6px 0 0;
+  border: 1px solid #d5d1f6;
+}
+#messages .cite:hover {
+  background: #e8e4ff;
+}
+article,
+dialog,
+#view {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+dialog p {
+  margin: 14px 0;
+}
+dialog a {
+  color: var(--accent);
+}
+.spec {
+  flex-wrap: wrap;
+}
+@media (max-width: 710px) {
+  .info .price {
+    grid-column: 1/-1;
+    grid-row: auto;
+    margin-top: 12px;
+  }
+  nav button {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 370px) {
+  nav button {
+    font-size: 12px;
+  }
+}
