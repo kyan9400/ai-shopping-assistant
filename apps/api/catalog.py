@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from apps.api.office import DB, Form, audit, authorized, protect
 from packages.core.catalog import FIELDS, MAX_FILE
+from packages.core.runtime import MULTI
 
 router = APIRouter(
     prefix="/api/v1/office/stores/{sid}", dependencies=[Depends(protect)], tags=["Каталог"]
@@ -28,8 +29,15 @@ def check_user(request: Request, sid: UUID) -> None:
         pass
 
 
-def enqueue(request: Request, sid: UUID, fmt: str, raw: bytes, mapping: dict[str, str]) -> Row:
-    key = hashlib.sha256(json.dumps([fmt, mapping], sort_keys=True).encode() + raw).hexdigest()
+def enqueue(
+    request: Request, sid: UUID, fmt: str, raw: bytes, mapping: dict[str, str], multilingual: bool
+) -> Row:
+    key = hashlib.sha256(
+        json.dumps(
+            [fmt, mapping, MULTI] if multilingual else [fmt, mapping], sort_keys=True
+        ).encode()
+        + raw
+    ).hexdigest()
     with authorized(request, sid, EDIT) as (db, actor):
         db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,1))", (str(sid),))
         existing = db.execute("SELECT job_id FROM shop.imports WHERE digest=%s", (key,)).fetchone()
@@ -44,9 +52,18 @@ def enqueue(request: Request, sid: UUID, fmt: str, raw: bytes, mapping: dict[str
             raise HTTPException(429, "Дождитесь завершения предыдущих проверок.")
         job = uuid4()
         db.execute(
-            """INSERT INTO shop.imports(store_id,actor_id,job_id,digest,format,payload,mapping)
-        VALUES(%s,%s,%s,%s,%s,%s,%s)""",
-            (sid, actor["actor_id"], job, key, fmt, raw, Jsonb(mapping)),
+            """INSERT INTO shop.imports(store_id,actor_id,job_id,digest,format,payload,mapping,encoder_request)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (
+                sid,
+                actor["actor_id"],
+                job,
+                key,
+                fmt,
+                raw,
+                Jsonb(mapping),
+                MULTI if multilingual else None,
+            ),
         )
         audit(db, sid, actor, "Файл отправлен на проверку", str(job))
         return {"job_id": job, "duplicate": False}
@@ -69,6 +86,7 @@ async def upload(
     sid: UUID,
     request: Request,
     fmt: Literal["csv", "xlsx", "yml"],
+    multilingual: bool = False,
     columns: Annotated[str, Query(max_length=1800)] = "{}",
 ) -> Row:
     if request.headers.get("content-type", "").split(";")[0] != "application/octet-stream":
@@ -94,7 +112,7 @@ async def upload(
         raw.extend(chunk)
     if not raw:
         raise HTTPException(422, "Файл пуст.")
-    return await run_in_threadpool(enqueue, request, sid, fmt, bytes(raw), mapping)
+    return await run_in_threadpool(enqueue, request, sid, fmt, bytes(raw), mapping, multilingual)
 
 
 @router.get("/imports", summary="Проверки и версии магазина")

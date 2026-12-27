@@ -6,7 +6,8 @@ import json
 from uuid import UUID
 
 from database.bootstrap import admin
-from packages.core.runtime import MODEL, STORE, vector
+from packages.core.embedding import document
+from packages.core.runtime import MODEL, MULTI, STORE
 
 SAMPLE = [
     ("А01", "Север", 32, 1450, 11490000, 1),
@@ -19,8 +20,20 @@ SAMPLE = [
 
 
 def seed(model: str, store: UUID = STORE) -> None:
-    vectors = [vector("Ноутбук " + str(row[1]), model) for row in SAMPLE]
-    digest = hashlib.sha256(json.dumps([model, SAMPLE, vectors]).encode()).hexdigest()
+    uses = [
+        "разработка программ и написание кода",
+        "монтаж видео и обработка фотографий",
+        "запуск виртуальных машин и обучение моделей",
+        "лёгкий ноутбук для поездок и путешествий",
+        "игры и развлечения",
+        "учёба и работа с документами",
+    ]
+    sample = [
+        (sku, title + " — " + uses[i] if model == MULTI else title, ram, g, price, stock)
+        for i, (sku, title, ram, g, price, stock) in enumerate(SAMPLE)
+    ]
+    vectors = [document(title, ram, g, model) for _, title, ram, g, _, _ in sample]
+    digest = hashlib.sha256(json.dumps([model, sample, vectors]).encode()).hexdigest()
     with admin() as db:
         if store == STORE:
             db.execute(
@@ -41,7 +54,7 @@ def seed(model: str, store: UUID = STORE) -> None:
         VALUES(%s,%s,6,0,true,%s) ON CONFLICT(store_id,digest) DO UPDATE SET digest=excluded.digest RETURNING version_id""",
             (store, digest, model),
         ).fetchall()[0][0]
-        for (sku, title, ram, weight, price, stock), v in zip(SAMPLE, vectors, strict=True):
+        for (sku, title, ram, weight, price, stock), v in zip(sample, vectors, strict=True):
             db.execute(
                 "INSERT INTO shop.variants VALUES(%s,%s) ON CONFLICT DO NOTHING", (store, sku)
             )
@@ -61,7 +74,11 @@ def seed(model: str, store: UUID = STORE) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ollama", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--ollama", action="store_true")
+    group.add_argument(
+        "--multilingual", action="store_true", help="Использовать Qwen3 для многоязычного поиска"
+    )
     parser.add_argument("--store", type=UUID, default=STORE)
     args = parser.parse_args()
-    seed(MODEL if args.ollama else "fixture", args.store)
+    seed(MULTI if args.multilingual else MODEL if args.ollama else "fixture", args.store)

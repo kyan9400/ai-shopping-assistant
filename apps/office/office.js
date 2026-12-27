@@ -113,19 +113,22 @@ function draw() {
   }
   const tabs = {
     items: "Каталог",
+    discovery: "Подбор",
     imports: "Импорт и версии",
     stats: "Аналитика",
     members: "Сотрудники",
     audit: "Журнал",
   };
   const allowed = Object.keys(tabs).filter(
-    (k) => info[k === "imports" ? "items" : k] !== undefined,
+    (k) =>
+      info[["imports", "discovery"].includes(k) ? "items" : k] !== undefined,
   );
   if (!allowed.includes(tab)) tab = allowed[0];
   screenEl.innerHTML = `<div class="toolbar"><label>Магазин<select id="stores">${me.stores.map((s) => `<option value="${s.store_id}" ${s.store_id === store.store_id ? "selected" : ""}>${esc(s.host)}</option>`).join("")}</select></label>${add}</div>
  <div class="title"><div><h1>${esc(store.name)}</h1><p>${esc(store.region)} · ${roles[info.permission]}</p></div><div class="actions">${btn("refresh", "Обновить")}${info.permission === "owner" ? btn("edit", "Настройки") : ""}</div></div>
  <nav>${allowed.map((k) => btn("tab", tabs[k], k, k === tab ? "active" : "")).join("")}</nav><section id="panel"></section>`;
   const panel = $("#panel");
+  if (tab === "discovery") showDiscovery(panel);
   if (tab === "imports") showImports(panel);
   if (tab === "items") showProducts(panel);
   if (tab === "stats")
@@ -264,7 +267,7 @@ document.addEventListener("submit", async (e) => {
     a = form.id,
     i = form.dataset.index,
     data = Object.fromEntries(new FormData(form));
-  if (a === "upload" || a === "release") return;
+  if (a === "upload" || a === "release" || a === "discover") return;
   const submit = form.querySelector(".primary");
   submit.disabled = true;
   const epoch = version;

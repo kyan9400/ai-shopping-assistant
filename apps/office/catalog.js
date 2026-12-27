@@ -32,6 +32,7 @@ function showImports(panel) {
        `<label>${v}<input name="${k}" maxlength="96" placeholder="${v}"></label>`,
    )
    .join("")}</div></details>
+ <label class="semantic"><input name="multilingual" type="checkbox">Создать многоязычный индекс Qwen3 через Ollama</label>
  <button class="primary">Проверить файл</button></form>
  <div id="report" aria-live="polite"></div><div id="history">Загружаем историю…</div>`;
   panel.querySelector("[name=file]").onchange = (e) => {
@@ -188,6 +189,8 @@ document.addEventListener("submit", async (e) => {
         endpoint() +
           "/imports?fmt=" +
           fmt +
+          "&multilingual=" +
+          (data.has("multilingual") ? "true" : "false") +
           "&columns=" +
           encodeURIComponent(JSON.stringify(mapping)),
         "POST",

@@ -1,25 +1,26 @@
 """Локальный HTTP-сервис поиска и приёма аналитики."""
 
-import json
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 import redis
-from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from apps.api.catalog import router as catalog_router
-from apps.api.office import router
-from packages.core.runtime import STORE, connect, scope, secret, vector
+from apps.api.office import DB, authorized, protect, router
+from apps.api.ranking import Recommendations, Search, Selection, rank
+from packages.core.runtime import STORE, connect, scope, secret
 
-app = FastAPI(title="Помощник покупателя", version="0.6.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.7.0", docs_url=None, redoc_url=None)
 app.include_router(router)
 app.include_router(catalog_router)
 office_dir = Path(__file__).resolve().parents[1] / "office"
@@ -46,16 +47,6 @@ async def headers(
 
 
 Auth = Annotated[str, Header()]
-Number = Annotated[int, Field(strict=True, ge=1, le=9223372036854775807)]
-Measure = Annotated[int, Field(strict=True, ge=1, le=2147483647)]
-
-
-class Search(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    query: str = Field(min_length=1, max_length=500)
-    max_price_minor: Number | None = None
-    min_ram_gb: Measure | None = None
-    max_weight_g: Measure | None = None
 
 
 class Event(BaseModel):
@@ -115,39 +106,44 @@ def ready() -> dict[str, str]:
     return {"status": "готов"}
 
 
-@app.post("/api/v1/search", summary="Подобрать товары")
+@contextmanager
+def buyer() -> Iterator[DB]:
+    with connect("api") as db:
+        scope(db)
+        yield db
+
+
+@app.post(
+    "/api/v1/search", response_model=Selection, summary="Найти предложения с учётом ограничений"
+)
 def search(item: Search, authorization: Auth = "") -> dict[str, object]:
     auth(authorization, "token")
-    with connect("api") as db:
-        scope(db)
-        row = db.execute("""SELECT encoder FROM shop.stores s JOIN shop.versions v
-         ON (s.store_id,s.live_version)=(v.store_id,v.version_id) WHERE approved""").fetchone()
-    if not row:
-        raise HTTPException(503, "Загрузите учебный каталог.")
-    model = row["encoder"]
-    try:
-        embedding = vector(item.query, model)
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise HTTPException(503, "Кодировщик недоступен.") from exc
-    with connect("api") as db:
-        scope(db)
-        items = db.execute(
-            """SELECT sku,title,price_minor,weight_g,ram_gb,confirmed_at,version_id AS version,path
-        FROM shop.search(%s,%s::vector,%s,%s,%s,%s) LIMIT 5""",
-            (
-                item.query,
-                json.dumps(embedding),
-                model,
-                item.max_price_minor,
-                item.min_ram_gb,
-                item.max_weight_g,
-            ),
-        ).fetchall()
-    return {
-        "items": items,
-        "mode": "search" if items else "empty",
-        "message": "Подборка готова." if items else "Подходящих предложений нет.",
-    }
+    return rank(item, buyer)
+
+
+@app.post(
+    "/api/v1/recommendations",
+    response_model=Selection,
+    summary="Подобрать товары по предпочтениям и контексту карточки",
+)
+def recommend(item: Recommendations, authorization: Auth = "") -> dict[str, object]:
+    auth(authorization, "token")
+    return rank(item, buyer)
+
+
+@app.post(
+    "/api/v1/office/stores/{sid}/search",
+    dependencies=[Depends(protect)],
+    response_model=Selection,
+    summary="Проверить подбор в своём магазине",
+)
+def preview(sid: UUID, item: Recommendations, request: Request) -> dict[str, object]:
+    @contextmanager
+    def session() -> Iterator[DB]:
+        with authorized(request, sid, ("catalog", "owner")) as (db, _):
+            yield db
+
+    return rank(item, session)
 
 
 @app.post("/api/v1/events", summary="Принять событие магазина")

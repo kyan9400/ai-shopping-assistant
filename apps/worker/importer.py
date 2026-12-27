@@ -10,6 +10,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from packages.core.catalog import InvalidFile, Report, parse
+from packages.core.embedding import document
 from packages.core.runtime import connect, vector
 
 Job = dict[str, Any]
@@ -98,11 +99,11 @@ def process(job: Job) -> None:
         ]
     report = parse(job["payload"], job["format"], store["host"], job["mapping"], datetime.now(UTC))
     items = report.accepted
-    model = store["model"]
+    model = job["encoder_request"] or store["model"]
     if model != "fixture" and len(report.errors) * 49 <= len(items):
         items = []
         for i, row in enumerate(report.accepted):
-            if i % 5 == 0:
+            if i % 2 == 0:
                 HEARTBEAT.touch()
                 with connect("loader") as db:
                     if not db.execute(
@@ -111,7 +112,14 @@ def process(job: Job) -> None:
                         (job["job_id"], job["attempts"]),
                     ).rowcount:
                         return
-            items.append({**row, "embedding": json.dumps(vector("Ноутбук " + row["title"], model))})
+            items.append(
+                {
+                    **row,
+                    "embedding": json.dumps(
+                        document(row["title"], row["ram_gb"], row["weight_g"], model)
+                    ),
+                }
+            )
     save(job, report, model, items)
 
 
