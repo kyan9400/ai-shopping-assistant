@@ -4,6 +4,7 @@
 !packages/**
 !apps/
 !apps/**
+apps/web/
 !database/
 !database/**
 !db/
