@@ -2,19 +2,47 @@
 
 import json
 import secrets
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 import redis
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from apps.api.office import router
 from packages.core.runtime import STORE, connect, scope, secret, vector
 
-app = FastAPI(title="Помощник покупателя", version="0.3.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Помощник покупателя", version="0.5.0", docs_url=None, redoc_url=None)
+app.include_router(router)
+office_dir = Path(__file__).resolve().parents[1] / "office"
+app.mount("/office", StaticFiles(directory=office_dir, html=True), name="office")
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(office_dir / "index.html")
+
+
+@app.middleware("http")
+async def headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; img-src 'self' data:"
+    )
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 Auth = Annotated[str, Header()]
 Number = Annotated[int, Field(strict=True, ge=1, le=9223372036854775807)]
 Measure = Annotated[int, Field(strict=True, ge=1, le=2147483647)]
@@ -75,6 +103,8 @@ def ready() -> dict[str, str]:
         scope(db)
         db.execute("SELECT 'shop.record_event(uuid,uuid,text,text,timestamptz)'::regprocedure")
         db.execute("SELECT 1 FROM shop.stores LIMIT 1")
+    with connect("office") as cabinet:
+        cabinet.execute("SELECT 1 FROM shop.sessions LIMIT 1")
     try:
         with redis.Redis(host="redis", socket_connect_timeout=2, socket_timeout=2) as client:
             client.ping()

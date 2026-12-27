@@ -15,7 +15,11 @@ def admin() -> psycopg.Connection[tuple[object, ...]]:
 if __name__ == "__main__":
     command.upgrade(Config("alembic.ini"), "head")
     with admin() as db:
-        for name, group in [("api", "shop_reader"), ("worker", "shop_dispatch")]:
+        for name, group in [
+            ("api", "shop_reader"),
+            ("worker", "shop_dispatch"),
+            ("office", "shop_office"),
+        ]:
             login = "shop_" + name + "_login"
             if not db.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (login,)).fetchone():
                 db.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(login)))

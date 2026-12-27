@@ -74,11 +74,11 @@ services:
       target: migration
     depends_on:
       db: {condition: service_healthy}
-    secrets: [admin,api,worker]
+    secrets: [admin,api,worker,office]
   api:
     <<: *app
     ports: ["127.0.0.1:${SHOP_PORT:-8094}:8000"]
-    secrets: [api,token,connector]
+    secrets: [api,token,connector,office]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -106,6 +106,7 @@ volumes:
   models:
   events:
 secrets:
+  office: {file: .secrets/office}
   admin: {file: .secrets/admin}
   api: {file: .secrets/api}
   worker: {file: .secrets/worker}
