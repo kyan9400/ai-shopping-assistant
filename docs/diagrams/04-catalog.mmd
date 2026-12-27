@@ -1,0 +1,38 @@
+erDiagram
+ stores ||--o{ versions : содержит
+ stores ||--o{ variants : владеет
+ versions ||--o{ rejects : отклоняет
+ versions ||--o{ items : включает
+ variants ||--o{ items : описан
+ variants ||--o| offers : имеет
+ stores {
+ uuid store_id PK
+ bigint live_version FK
+ }
+ versions {
+ uuid store_id PK,FK
+ bigint version_id PK
+ text encoder
+ }
+ variants {
+ uuid store_id PK,FK
+ text sku PK
+ }
+ items {
+ uuid store_id PK,FK
+ bigint version_id PK,FK
+ text sku PK,FK
+ vector embedding
+ }
+ rejects {
+ uuid store_id PK,FK
+ bigint version_id PK,FK
+ int line_no PK
+ text code PK
+ }
+ offers {
+ uuid store_id PK,FK
+ text sku PK,FK
+ bigint price_minor
+ int stock
+ }

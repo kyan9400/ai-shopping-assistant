@@ -1,0 +1,5 @@
+query Compare {
+  compare(skus: ["А01", "А02"]) {
+    sku title priceMinor weightG ramGb confirmedAt version path
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Событие воронки",
+  "type": "object",
+  "properties": {
+    "store_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "search",
+        "shown",
+        "click",
+        "cart"
+      ]
+    },
+    "cohort": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "store_id",
+    "event_id",
+    "session_id",
+    "kind",
+    "cohort",
+    "occurred_at"
+  ],
+  "additionalProperties": false
+}

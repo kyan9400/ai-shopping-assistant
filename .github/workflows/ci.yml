@@ -1,0 +1,99 @@
+name: Проверка и выпуск
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SHOP_TAG: ${{ github.sha }}
+  PYTHONUTF8: '1'
+
+jobs:
+  verify:
+    name: Проверки на чистом стенде
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверить версии, код и контракты
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked
+          uv export --locked --no-dev --no-emit-project -o requirements.lock >/dev/null
+          git diff --exit-code -- requirements.lock
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked mypy
+          uv run --locked pytest -q
+          uv run --locked python checks/contracts_check.py
+          python checks/stand.py pg cache
+      - name: Проверить сборку, миграции, подбор и доставку в Kafka
+        run: |
+          python scripts/init_dev.py
+          docker compose config -q
+          docker compose up -d --build api worker
+          docker compose run --rm --no-deps migrate alembic current --check-heads
+          docker compose run --rm --no-deps migrate python -m database.seed
+          python checks/compose_check.py
+      - name: Проверить модель и подготовить образы к выпуску
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          docker compose up -d --wait ollama
+          docker compose exec -T ollama ollama pull all-minilm
+          docker compose run --rm --no-deps migrate python -m database.seed --ollama
+          python checks/compose_check.py
+          for service in shopping-api shopping-migrations; do
+            docker save -o "$service.tar" "$service:$SHOP_TAG"
+            docker run --rm -v "$PWD/$service.tar:/scan.tar:ro" anchore/grype:v0.124.0 docker-archive:/scan.tar --fail-on critical
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: images
+          path: shopping-*.tar
+          retention-days: 1
+          if-no-files-found: error
+      - name: Состояние при сбое
+        if: failure()
+        run: docker compose ps -a
+      - name: Освободить ресурсы агента
+        if: always()
+        run: docker compose down -v
+
+  publish:
+    name: Опубликовать проверенные образы в GHCR
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - name: Отправить образы с меткой коммита
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in shopping-api shopping-migrations; do
+            target="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$SHOP_TAG"
+            docker load -i "$service.tar"
+            docker tag "$service:$SHOP_TAG" "$target"
+            docker push "$target"
+          done
+      - name: Закрыть сеанс реестра
+        if: always()
+        run: docker logout ghcr.io

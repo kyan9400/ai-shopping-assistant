@@ -1,0 +1,13 @@
+.venv/
+.secrets/
+.env*
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+*.tar
+*.log
+*.dump
+node_modules/

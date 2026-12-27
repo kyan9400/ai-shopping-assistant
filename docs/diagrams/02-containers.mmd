@@ -1,0 +1,11 @@
+flowchart TB
+ W["Виджет магазина<br/>TypeScript"] -->|Поиск и чат| F
+ A["Кабинет · React"] -->|Настройка| F
+ F["Сервер · FastAPI<br/>REST и GraphQL"] -->|Сессия| R[("Redis")]
+ F -->|Чтение и события| P[("PostgreSQL<br/>pgvector")]
+ F -->|Запрос| L["Модель ИИ"]
+ P <-->|Импорт и очередь| J["Обработчик · Python"]
+ J <-->|События| K[("Kafka")]
+ M["Система магазина"] -->|Цены и остатки| J
+ classDef main fill:#13635e,color:#fff,stroke:#0b4440
+ class F,J main

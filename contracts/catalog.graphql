@@ -1,0 +1,26 @@
+"""Строковое представление целого числа в копейках."""
+scalar MoneyMinor
+"""Время подтверждения с часовым поясом."""
+scalar Instant
+type Query {
+  """До пяти доступных вариантов из текущего магазина."""
+  search(input: SearchInput!): [Item!]!
+  """От двух до четырёх различных артикулов в порядке запроса."""
+  compare(skus: [ID!]!): [Item!]!
+}
+input SearchInput {
+  query: String!
+  maxPriceMinor: MoneyMinor
+  minRamGb: Int
+  maxWeightG: Int
+}
+type Item {
+  sku: ID!
+  title: String!
+  priceMinor: MoneyMinor!
+  weightG: Int
+  ramGb: Int
+  confirmedAt: Instant!
+  version: ID!
+  path: String!
+}

@@ -1,0 +1,15 @@
+**
+!requirements.lock
+!packages/
+!packages/**
+!apps/
+!apps/**
+!database/
+!database/**
+!db/
+!db/**
+!alembic.ini
+!contracts/
+!contracts/**
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,29 @@
+erDiagram
+ stores ||--o{ members : допускает
+ stores ||--o{ events : регистрирует
+ events ||--|| outbox : порождает
+ events ||--o{ receipts : подтверждён
+ stores {
+ uuid store_id PK
+ }
+ members {
+ uuid store_id PK,FK
+ uuid actor_id PK
+ text permission
+ }
+ events {
+ uuid store_id PK,FK
+ uuid event_id PK
+ uuid session_id
+ text cohort
+ }
+ outbox {
+ uuid store_id PK,FK
+ uuid event_id PK,FK
+ timestamptz sent_at
+ }
+ receipts {
+ uuid store_id PK,FK
+ uuid event_id PK,FK
+ text consumer PK
+ }
